@@ -1,0 +1,159 @@
+import type {
+  AdminStats,
+  AdminUser,
+  ApiError,
+  AuditRecord,
+  Document,
+  Paginated,
+  Share,
+  User,
+} from '../types';
+
+const API_URL = '/api';
+let accessToken: string | null = localStorage.getItem('securevault_access_token');
+const authEndpointsWithoutRefresh = new Set([
+  '/auth/login',
+  '/auth/register',
+  '/auth/register/verify',
+  '/auth/password/forgot',
+  '/auth/password/reset',
+  '/auth/refresh',
+]);
+
+export function setAccessToken(token: string | null): void {
+  accessToken = token;
+  if (token) {
+    localStorage.setItem('securevault_access_token', token);
+  } else {
+    localStorage.removeItem('securevault_access_token');
+  }
+}
+
+async function request<T>(path: string, init: RequestInit = {}, retry = true): Promise<T> {
+  const headers = new Headers(init.headers);
+  if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`);
+  if (init.body && !(init.body instanceof FormData)) headers.set('Content-Type', 'application/json');
+
+  const response = await fetch(`${API_URL}${path}`, {
+    ...init,
+    headers,
+    credentials: 'include',
+  });
+
+  if (response.status === 401 && retry && !authEndpointsWithoutRefresh.has(path)) {
+    const refreshed = await request<{ accessToken: string }>('/auth/refresh', { method: 'POST' }, false);
+    setAccessToken(refreshed.accessToken);
+    return request<T>(path, init, false);
+  }
+
+  if (!response.ok) {
+    let message = `Request failed (${response.status})`;
+    try {
+      const body = await response.json() as { error?: { message?: string } };
+      message = body.error?.message ?? message;
+    } catch {
+      // Keep the HTTP status as the actionable fallback when the response isn't JSON.
+    }
+    const error = new Error(message) as ApiError;
+    error.status = response.status;
+    throw error;
+  }
+
+  if (response.status === 204) return undefined as T;
+  return response.json() as Promise<T>;
+}
+
+export const api = {
+  async login(email: string, password: string) {
+    return request<{ user: User; accessToken: string }>('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    });
+  },
+  async register(email: string, username: string, password: string) {
+    return request<{ email: string; message: string }>('/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({ email, username, password }),
+    });
+  },
+  verifyRegistration: (email: string, code: string) =>
+    request<{ user: User; accessToken: string }>('/auth/register/verify', {
+      method: 'POST',
+      body: JSON.stringify({ email, code }),
+    }),
+  requestPasswordReset: (email: string) =>
+    request<{ message: string }>('/auth/password/forgot', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    }),
+  resetPassword: (email: string, code: string, newPassword: string) =>
+    request<void>('/auth/password/reset', {
+      method: 'POST',
+      body: JSON.stringify({ email, code, newPassword }),
+    }),
+  me: () => request<{ user: User }>('/auth/me'),
+  logout: () => request<void>('/auth/logout', { method: 'POST' }),
+  documents: (scope: 'all' | 'owned' | 'shared' = 'all') =>
+    request<{ documents: Document[] }>(`/documents?scope=${scope}`),
+  upload: (file: File, title: string) => {
+    const form = new FormData();
+    form.set('title', title);
+    form.set('file', file);
+    return request<{ document: Document }>('/documents', {
+      method: 'POST',
+      headers: { 'Idempotency-Key': crypto.randomUUID() },
+      body: form,
+    });
+  },
+  download: async (id: string, filename: string) => {
+    const response = await fetch(`${API_URL}/documents/${id}/download`, {
+      headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
+      credentials: 'include',
+    });
+    if (!response.ok) {
+      const body = await response.json().catch(() => null) as { error?: { message?: string } } | null;
+      throw new Error(body?.error?.message ?? `Download failed (${response.status})`);
+    }
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const anchor = Object.assign(document.createElement('a'), { href: url, download: filename });
+    anchor.click();
+    URL.revokeObjectURL(url);
+  },
+  verify: (id: string) =>
+    request<{ verification: { ok: boolean; reason: string | null } }>(`/documents/${id}/verify`, { method: 'POST' }),
+  documentAudit: (id: string) =>
+    request<{ items: AuditRecord[] }>(`/documents/${id}/audit`),
+  rename: (id: string, title: string) =>
+    request<{ document: Document }>(`/documents/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ title }),
+    }),
+  remove: (id: string) => request<void>(`/documents/${id}`, { method: 'DELETE' }),
+  shares: (id: string) => request<{ shares: Share[] }>(`/documents/${id}/shares`),
+  createShare: (id: string, granteeEmail: string, permission: 'viewer' | 'editor') =>
+    request<{ share: Share }>(`/documents/${id}/shares`, {
+      method: 'POST',
+      headers: { 'Idempotency-Key': crypto.randomUUID() },
+      body: JSON.stringify({ granteeEmail, permission }),
+    }),
+  revokeShare: (documentId: string, shareId: string) =>
+    request<void>(`/documents/${documentId}/shares/${shareId}`, { method: 'DELETE' }),
+  adminStats: () => request<{ stats: AdminStats }>('/admin/stats'),
+  adminUsers: (page: number, pageSize = 10) =>
+    request<Paginated<AdminUser>>(`/admin/users?page=${page}&pageSize=${pageSize}`),
+  setUserActive: (id: string, isActive: boolean) =>
+    request<void>(`/admin/users/${id}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ isActive }),
+    }),
+  auditEvents: (page: number, pageSize = 10, eventType = '') => {
+    const query = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
+    if (eventType.trim()) query.set('eventType', eventType.trim());
+    return request<Paginated<AuditRecord>>(`/admin/audit?${query.toString()}`);
+  },
+  verifyAuditChain: () =>
+    request<{ verification: { valid: boolean; checked: number; brokenAtId: string | null } }>('/admin/audit/verify', {
+      method: 'POST',
+    }),
+};
