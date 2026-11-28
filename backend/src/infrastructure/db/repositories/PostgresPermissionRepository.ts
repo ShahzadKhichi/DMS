@@ -1,8 +1,8 @@
-import type { Pool } from 'pg';
+import type { DataSource } from 'typeorm';
 import { inject, injectable } from 'tsyringe';
-import { DocumentPermission } from '../../../domain/entities/DocumentPermission';
+import { DocumentPermission } from '../../../entities/DocumentPermission';
 import type { IPermissionRepository, PermissionWithGrantee } from '../../../domain/repositories';
-import type { PermissionLevel } from '../../../domain/types';
+import type { PermissionLevel } from '../../../types';
 
 interface PermissionRow {
   id: string;
@@ -32,10 +32,10 @@ function mapPermission(row: PermissionRow): DocumentPermission {
 
 @injectable()
 export class PostgresPermissionRepository implements IPermissionRepository {
-  constructor(@inject('Pool') private readonly pool: Pool) {}
+  constructor(@inject('DataSource') private readonly dataSource: DataSource) {}
 
   async upsert(permission: DocumentPermission): Promise<DocumentPermission> {
-    const result = await this.pool.query<PermissionRow>(
+    const result = await this.dataSource.query<PermissionRow[]>(
       `INSERT INTO document_permissions
         (id, document_id, grantee_id, permission, granted_by, expires_at, revoked_at, created_at)
        VALUES ($1,$2,$3,$4,$5,$6,NULL,now())
@@ -55,19 +55,15 @@ export class PostgresPermissionRepository implements IPermissionRepository {
         permission.expiresAt,
       ],
     );
-    return mapPermission(result.rows[0]);
+    return mapPermission(result[0]);
   }
 
   async findById(id: string): Promise<DocumentPermission | null> {
-    const result = await this.pool.query<PermissionRow>(
-      'SELECT * FROM document_permissions WHERE id = $1 LIMIT 1',
-      [id],
-    );
-    return result.rows[0] ? mapPermission(result.rows[0]) : null;
+    return this.dataSource.getRepository(DocumentPermission).findOneBy({ id });
   }
 
   async findActive(documentId: string, granteeId: string): Promise<DocumentPermission | null> {
-    const result = await this.pool.query<PermissionRow>(
+    const result = await this.dataSource.query<PermissionRow[]>(
       `SELECT * FROM document_permissions
        WHERE document_id = $1 AND grantee_id = $2
          AND revoked_at IS NULL
@@ -76,11 +72,11 @@ export class PostgresPermissionRepository implements IPermissionRepository {
        LIMIT 1`,
       [documentId, granteeId],
     );
-    return result.rows[0] ? mapPermission(result.rows[0]) : null;
+    return result[0] ? mapPermission(result[0]) : null;
   }
 
   async listByDocument(documentId: string): Promise<PermissionWithGrantee[]> {
-    const result = await this.pool.query<PermissionRow>(
+    const result = await this.dataSource.query<PermissionRow[]>(
       `SELECT p.*, u.email AS grantee_email, u.username AS grantee_username
        FROM document_permissions p
        JOIN users u ON u.id = p.grantee_id
@@ -88,7 +84,7 @@ export class PostgresPermissionRepository implements IPermissionRepository {
        ORDER BY p.created_at DESC`,
       [documentId],
     );
-    return result.rows.map((row) => ({
+    return result.map((row) => ({
       permission: mapPermission(row),
       grantee: {
         id: row.grantee_id,
@@ -99,24 +95,28 @@ export class PostgresPermissionRepository implements IPermissionRepository {
   }
 
   async revoke(id: string): Promise<void> {
-    await this.pool.query(
-      'UPDATE document_permissions SET revoked_at = now() WHERE id = $1 AND revoked_at IS NULL',
-      [id],
-    );
+    await this.dataSource.getRepository(DocumentPermission)
+      .createQueryBuilder()
+      .update()
+      .set({ revokedAt: new Date() })
+      .where('id = :id AND revoked_at IS NULL', { id })
+      .execute();
   }
 
   async revokeAllForDocument(documentId: string): Promise<void> {
-    await this.pool.query(
-      'UPDATE document_permissions SET revoked_at = now() WHERE document_id = $1 AND revoked_at IS NULL',
-      [documentId],
-    );
+    await this.dataSource.getRepository(DocumentPermission)
+      .createQueryBuilder()
+      .update()
+      .set({ revokedAt: new Date() })
+      .where('document_id = :documentId AND revoked_at IS NULL', { documentId })
+      .execute();
   }
 
   async countActive(): Promise<number> {
-    const result = await this.pool.query<{ count: string }>(
-      `SELECT COUNT(*)::text AS count FROM document_permissions
-       WHERE revoked_at IS NULL AND (expires_at IS NULL OR expires_at > now())`,
-    );
-    return Number(result.rows[0]?.count ?? 0);
+    return this.dataSource.getRepository(DocumentPermission)
+      .createQueryBuilder('permission')
+      .where('permission.revokedAt IS NULL')
+      .andWhere('(permission.expiresAt IS NULL OR permission.expiresAt > :now)', { now: new Date() })
+      .getCount();
   }
 }

@@ -1,6 +1,6 @@
 import request from 'supertest';
 import { container } from 'tsyringe';
-import { AuthService } from '../../src/application/services/AuthService';
+import { AuthService } from '../../src/services/AuthService';
 import {
   bearer,
   registerUser,
@@ -23,7 +23,7 @@ beforeEach(async () => {
 });
 
 afterAll(async () => {
-  await ctx.pool.end();
+  await ctx.close();
 });
 
 describe('Permission entity - sharing and access control', () => {

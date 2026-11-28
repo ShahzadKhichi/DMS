@@ -1,6 +1,6 @@
 import bcrypt from 'bcrypt';
 import { injectable } from 'tsyringe';
-import { env } from '../../config/env';
+import { env } from '../../config';
 
 @injectable()
 export class PasswordService {

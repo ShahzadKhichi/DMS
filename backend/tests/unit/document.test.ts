@@ -1,4 +1,4 @@
-import { Document } from '../../src/domain/entities/Document';
+import { Document } from '../../src/entities/Document';
 import { CryptoService } from '../../src/infrastructure/crypto/CryptoService';
 
 function sampleDocument(overrides: Partial<{

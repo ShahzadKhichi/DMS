@@ -274,7 +274,7 @@ export function DashboardPage() {
               <h2 className="mt-1 text-[28px] font-semibold tracking-[-.04em] sm:text-[32px]">Your private workspace</h2>
               <p className="mt-1 text-sm text-slate-500">A secure place for everything important.</p>
             </div>
-            <img src="/illustrations/empty.svg" alt="" className="hidden h-20 w-24 object-contain md:block" />
+            <img src="/illustrations/storyset-documents.svg" alt="" className="hidden h-20 w-24 object-contain md:block" />
             <button onClick={() => fileInput.current?.click()} className="hidden items-center gap-2 self-start rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 md:flex">
               <UploadCloud size={16} /> Quick upload
             </button>
@@ -303,11 +303,7 @@ export function DashboardPage() {
               <div className="space-y-4 p-6">{[1, 2, 3].map((item) => <div key={item} className="h-[58px] animate-pulse rounded-lg bg-slate-100" />)}</div>
             ) : filteredDocuments.length === 0 ? (
               <div className="flex min-h-[330px] flex-col items-center justify-center px-6 text-center">
-                {search ? (
-                  <div className="mb-4 grid h-16 w-16 place-items-center rounded-[20px] bg-[#f1f5ec] text-[#71934d]"><FolderOpen size={27} strokeWidth={1.5} /></div>
-                ) : (
-                  <img src="/illustrations/storyset-documents.svg" alt="" className="mb-2 h-36 w-56 object-contain" />
-                )}
+                <div className="mb-4 grid h-16 w-16 place-items-center rounded-[20px] bg-[#f1f5ec] text-[#71934d]"><FolderOpen size={27} strokeWidth={1.5} /></div>
                 <h4 className="font-semibold">{search ? 'No matching documents' : 'Your vault is ready'}</h4>
                 <p className="mt-1 max-w-sm text-sm leading-6 text-slate-500">{search ? 'Try another title or filename.' : 'Upload a document to get started. It will be encrypted before it is stored.'}</p>
                 {!search && <button onClick={() => setModal('upload')} className="mt-5 flex items-center gap-2 rounded-xl bg-forest-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-forest-800"><Plus size={16} /> Add your first document</button>}

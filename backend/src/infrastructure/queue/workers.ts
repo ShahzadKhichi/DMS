@@ -1,8 +1,8 @@
 import { Worker, type ConnectionOptions } from 'bullmq';
 import { container } from '../../container';
-import { AuditService } from '../../application/services/AuditService';
-import { IntegrityService } from '../../application/services/IntegrityService';
-import { logger } from '../../shared/logger';
+import { AuditService } from '../../services/AuditService';
+import { IntegrityService } from '../../services/IntegrityService';
+import { logger } from '../../config/logger';
 import { SocketService } from '../websocket/SocketService';
 import { AUDIT_QUEUE, INTEGRITY_QUEUE } from './QueueService';
 

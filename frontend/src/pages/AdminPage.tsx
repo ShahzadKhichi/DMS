@@ -177,7 +177,7 @@ export function AdminPage({ onBack, onSignOut }: { onBack(): void; onSignOut(): 
             <h2 className="mt-1 text-[30px] font-semibold tracking-[-.04em]">Admin console</h2>
           </div>
           <div className="flex items-center gap-4">
-            <motion.img src="/illustrations/sharing.svg" alt="" className="hidden h-20 w-28 object-contain sm:block" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} />
+            <motion.img src="/illustrations/storyset-data-extraction.svg" alt="" className="hidden h-20 w-28 object-contain sm:block" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} />
             <button onClick={() => { void Promise.all([loadStats(), tab === 'users' ? loadUsers() : loadEvents()]); }} className="inline-flex items-center gap-2 self-start rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"><RefreshCw size={14} /> Refresh data</button>
           </div>
         </div>

@@ -32,6 +32,14 @@ describe('CreditsPage', () => {
       'href',
       'https://storyset.com/illustration/team-work/rafiki',
     );
+    expect(screen.getByRole('link', { name: 'server illustration' })).toHaveAttribute(
+      'href',
+      'https://storyset.com/illustration/server/bro',
+    );
+    expect(screen.getByRole('link', { name: 'data extraction illustration' })).toHaveAttribute(
+      'href',
+      'https://storyset.com/illustration/data-extraction/rafiki',
+    );
     expect(screen.getByRole('link', { name: 'Storyset terms' })).toHaveAttribute(
       'href',
       'https://storyset.com/terms',

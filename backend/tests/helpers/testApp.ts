@@ -2,20 +2,49 @@ import { promises as fs } from 'fs';
 import path from 'path';
 import type { Express } from 'express';
 import type { Pool } from 'pg';
+import type { DataSource } from 'typeorm';
 import request from 'supertest';
 import { container } from 'tsyringe';
-import { AuthService } from '../../src/application/services/AuthService';
+import { AuthService } from '../../src/services/AuthService';
 import { createApp } from '../../src/app';
 import '../../src/container';
-import { env } from '../../src/config/env';
+import { env } from '../../src/config';
 import { RedisService } from '../../src/infrastructure/cache/RedisService';
-import { runMigrations } from '../../src/infrastructure/db/migrate';
+import type { EmailPurpose, IEmailService } from '../../src/infrastructure/email/EmailService';
+import { QueueService } from '../../src/infrastructure/queue/QueueService';
+import { runMigrations } from '../../src/migrations/runner';
+
+export class TestEmailService implements IEmailService {
+  private readonly messages: Array<{ to: string; code: string; purpose: EmailPurpose }> = [];
+
+  async sendOtp(to: string, code: string, purpose: EmailPurpose): Promise<void> {
+    this.messages.push({ to, code, purpose });
+  }
+
+  latestCode(to: string, purpose: EmailPurpose): string {
+    const message = [...this.messages]
+      .reverse()
+      .find((item) => item.to === to && item.purpose === purpose);
+    if (!message) {
+      throw new Error(`No ${purpose} OTP was sent to ${to}`);
+    }
+    return message.code;
+  }
+
+  clear(): void {
+    this.messages.length = 0;
+  }
+}
 
 export interface TestContext {
   app: Express;
   pool: Pool;
   redis: RedisService;
+  email: TestEmailService;
+  close(): Promise<void>;
 }
+
+let testEmail: TestEmailService | null = null;
 
 export async function resetState(): Promise<void> {
   const pool = container.resolve<Pool>('Pool');
@@ -28,20 +57,34 @@ export async function resetState(): Promise<void> {
 
   const redis = container.resolve(RedisService);
   await redis.flushDb();
+  testEmail?.clear();
 
   const storageDir = path.resolve(process.cwd(), env.STORAGE_DIR);
   await fs.rm(storageDir, { recursive: true, force: true });
 }
 
 export async function setupTestContext(): Promise<TestContext> {
+  testEmail = new TestEmailService();
+  container.registerInstance<IEmailService>('IEmailService', testEmail);
   const pool = container.resolve<Pool>('Pool');
-  await runMigrations(pool);
+  const dataSource = container.resolve<DataSource>('DataSource');
+  await runMigrations(dataSource);
   await resetState();
   await container.resolve(AuthService).ensureAdmin();
+  const redis = container.resolve(RedisService);
   return {
     app: createApp(),
     pool,
-    redis: container.resolve(RedisService),
+    redis,
+    email: testEmail,
+    close: async () => {
+      await Promise.all([
+        pool.end(),
+        dataSource.isInitialized ? dataSource.destroy() : Promise.resolve(),
+        redis.close(),
+        container.resolve(QueueService).close(),
+      ]);
+    },
   };
 }
 
@@ -61,15 +104,21 @@ export async function registerUser(
   const username = overrides.username ?? `user_${suffix}`;
   const password = overrides.password ?? 'Password12345';
 
-  const response = await request(app).post('/api/auth/register').send({ email, username, password });
-  if (response.status !== 201) {
-    throw new Error(`Registration failed (${response.status}): ${JSON.stringify(response.body)}`);
+  const started = await request(app).post('/api/auth/register').send({ email, username, password });
+  if (started.status !== 202) {
+    throw new Error(`Registration start failed (${started.status}): ${JSON.stringify(started.body)}`);
+  }
+  const verification = await request(app)
+    .post('/api/auth/register/verify')
+    .send({ email, code: testEmail!.latestCode(email, 'registration') });
+  if (verification.status !== 201) {
+    throw new Error(`Registration verification failed (${verification.status}): ${JSON.stringify(verification.body)}`);
   }
   return {
-    id: response.body.user.id,
-    email: response.body.user.email,
-    username: response.body.user.username,
-    accessToken: response.body.accessToken,
+    id: verification.body.user.id,
+    email: verification.body.user.email,
+    username: verification.body.user.username,
+    accessToken: verification.body.accessToken,
   };
 }
 

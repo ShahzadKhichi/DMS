@@ -1,7 +1,7 @@
 import { promises as fs } from 'fs';
 import path from 'path';
 import { injectable } from 'tsyringe';
-import { env } from '../../config/env';
+import { env } from '../../config';
 
 const STORAGE_FILE_PATTERN = /^[a-zA-Z0-9-]+\.enc$/;
 

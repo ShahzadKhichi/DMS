@@ -1,7 +1,7 @@
 import { promises as fs } from 'fs';
 import request from 'supertest';
 import { container } from 'tsyringe';
-import { AuthService } from '../../src/application/services/AuthService';
+import { AuthService } from '../../src/services/AuthService';
 import { CryptoService } from '../../src/infrastructure/crypto/CryptoService';
 import { LocalStorageService } from '../../src/infrastructure/storage/LocalStorageService';
 import {
@@ -46,7 +46,7 @@ beforeEach(async () => {
 });
 
 afterAll(async () => {
-  await ctx.pool.end();
+  await ctx.close();
 });
 
 describe('Storage and integrity - adversarial scenarios', () => {

@@ -1,7 +1,7 @@
-import type { Document } from './entities/Document';
-import type { DocumentPermission } from './entities/DocumentPermission';
-import type { User } from './entities/User';
-import type { EffectivePermission, IntegrityStatus, Paginated } from './types';
+import type { Document } from '../entities/Document';
+import type { DocumentPermission } from '../entities/DocumentPermission';
+import type { User } from '../entities/User';
+import type { EffectivePermission, IntegrityStatus, Paginated } from '../types';
 
 export interface DocumentAccess {
   document: Document;
@@ -15,6 +15,7 @@ export interface IUserRepository {
   findByEmail(email: string): Promise<User | null>;
   findByUsername(username: string): Promise<User | null>;
   updateLoginState(id: string, failedLoginAttempts: number, lockedUntil: Date | null): Promise<void>;
+  updatePasswordHash(id: string, passwordHash: string): Promise<void>;
   setActive(id: string, isActive: boolean): Promise<void>;
   list(page: number, pageSize: number): Promise<User[]>;
   count(): Promise<number>;

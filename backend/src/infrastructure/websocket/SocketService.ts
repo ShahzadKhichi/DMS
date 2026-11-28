@@ -1,9 +1,9 @@
 import type { Server as HttpServer } from 'http';
 import { Server, type Socket } from 'socket.io';
 import { inject, injectable } from 'tsyringe';
-import { env } from '../../config/env';
+import { env } from '../../config';
 import type { IUserRepository } from '../../domain/repositories';
-import { logger } from '../../shared/logger';
+import { logger } from '../../config/logger';
 import { RedisService } from '../cache/RedisService';
 import { TokenService } from '../security/TokenService';
 

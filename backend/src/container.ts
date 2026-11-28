@@ -2,20 +2,21 @@ import 'reflect-metadata';
 import Redis from 'ioredis';
 import { Pool } from 'pg';
 import { container } from 'tsyringe';
-import { AdminService } from './application/services/AdminService';
-import { AuditService } from './application/services/AuditService';
-import { AuthService } from './application/services/AuthService';
-import { DocumentService } from './application/services/DocumentService';
-import { IdempotencyService } from './application/services/IdempotencyService';
-import { IntegrityService } from './application/services/IntegrityService';
-import { PermissionService } from './application/services/PermissionService';
-import { ShareService } from './application/services/ShareService';
-import { UserService } from './application/services/UserService';
-import { env } from './config/env';
+import { AdminService } from './services/AdminService';
+import { AuditService } from './services/AuditService';
+import { AuthService } from './services/AuthService';
+import { DocumentService } from './services/DocumentService';
+import { IdempotencyService } from './services/IdempotencyService';
+import { IntegrityService } from './services/IntegrityService';
+import { PermissionService } from './services/PermissionService';
+import { ShareService } from './services/ShareService';
+import { UserService } from './services/UserService';
+import { env, isTest } from './config';
 import { redisConnectionFromUrl } from './infrastructure/cache/redisConnection';
 import { RedisService } from './infrastructure/cache/RedisService';
 import { CryptoService } from './infrastructure/crypto/CryptoService';
 import { PasswordService } from './infrastructure/crypto/PasswordService';
+import { SmtpEmailService, type IEmailService } from './infrastructure/email/EmailService';
 import { PostgresAuditRepository } from './infrastructure/db/repositories/PostgresAuditRepository';
 import { PostgresDocumentRepository } from './infrastructure/db/repositories/PostgresDocumentRepository';
 import { PostgresIdempotencyRepository } from './infrastructure/db/repositories/PostgresIdempotencyRepository';
@@ -26,21 +27,26 @@ import { QueueService } from './infrastructure/queue/QueueService';
 import { TokenService } from './infrastructure/security/TokenService';
 import { LocalStorageService } from './infrastructure/storage/LocalStorageService';
 import { SocketService } from './infrastructure/websocket/SocketService';
-import { AdminController } from './interfaces/http/controllers/AdminController';
-import { AuthController } from './interfaces/http/controllers/AuthController';
-import { DocumentController } from './interfaces/http/controllers/DocumentController';
-import { ShareController } from './interfaces/http/controllers/ShareController';
-import { UserController } from './interfaces/http/controllers/UserController';
+import { AppDataSource } from './config/data-source';
+import { AdminController } from './controller/AdminController';
+import { AuthController } from './controller/AuthController';
+import { DocumentController } from './controller/DocumentController';
+import { ShareController } from './controller/ShareController';
+import { UserController } from './controller/UserController';
 
-container.register('Pool', {
-  useFactory: () =>
-    new Pool({
-      connectionString: env.DATABASE_URL,
-      max: 10,
-      idleTimeoutMillis: 30_000,
-      connectionTimeoutMillis: 5_000,
-    }),
-});
+container.register('DataSource', { useValue: AppDataSource });
+
+if (isTest) {
+  container.register('Pool', {
+    useFactory: () =>
+      new Pool({
+        connectionString: env.DATABASE_URL,
+        max: 10,
+        idleTimeoutMillis: 30_000,
+        connectionTimeoutMillis: 5_000,
+      }),
+  });
+}
 
 container.register('Redis', {
   useFactory: () =>
@@ -62,6 +68,7 @@ container.registerSingleton('IIdempotencyRepository', PostgresIdempotencyReposit
 container.registerSingleton(CryptoService);
 container.registerSingleton(PasswordService);
 container.registerSingleton(TokenService);
+container.registerSingleton<IEmailService>('IEmailService', SmtpEmailService);
 container.registerSingleton(RedisService);
 container.registerSingleton(LocalStorageService);
 container.registerSingleton(SocketService);

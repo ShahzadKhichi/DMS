@@ -1,4 +1,4 @@
-import { AuditService } from '../../src/application/services/AuditService';
+import { AuditService } from '../../src/services/AuditService';
 import type { AuditRecord, IAuditRepository } from '../../src/domain/repositories';
 import type { SocketService } from '../../src/infrastructure/websocket/SocketService';
 import {

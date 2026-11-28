@@ -29,12 +29,14 @@
     "ioredis": "^5.4.2",
     "jsonwebtoken": "^9.0.2",
     "multer": "^2.0.2",
+    "nodemailer": "^10.6.1",
     "pg": "^8.13.1",
     "pino": "^9.6.0",
     "pino-http": "^10.4.0",
     "reflect-metadata": "^0.2.2",
     "socket.io": "^4.8.1",
     "tsyringe": "^4.8.0",
+    "typeorm": "^0.3.31",
     "zod": "^3.24.1"
   },
   "devDependencies": {
@@ -47,6 +49,7 @@
     "@types/jsonwebtoken": "^9.0.7",
     "@types/multer": "^1.4.12",
     "@types/node": "^22.10.2",
+    "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
     "@types/supertest": "^6.0.2",
     "jest": "^29.7.0",

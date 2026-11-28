@@ -1,4 +1,4 @@
-import type { Pool } from 'pg';
+import type { DataSource } from 'typeorm';
 import { inject, injectable } from 'tsyringe';
 import type {
   AuditEntryInput,
@@ -6,7 +6,7 @@ import type {
   AuditRecord,
   IAuditRepository,
 } from '../../../domain/repositories';
-import type { Paginated } from '../../../domain/types';
+import type { Paginated } from '../../../types';
 import {
   auditPayloadFromRecord,
   computeAuditHash,
@@ -50,19 +50,20 @@ function mapAudit(row: AuditRow): AuditRecord {
 
 @injectable()
 export class PostgresAuditRepository implements IAuditRepository {
-  constructor(@inject('Pool') private readonly pool: Pool) {}
+  constructor(@inject('DataSource') private readonly dataSource: DataSource) {}
 
   async append(entry: AuditEntryInput): Promise<AuditRecord> {
-    const client = await this.pool.connect();
+    const runner = this.dataSource.createQueryRunner();
+    await runner.connect();
     try {
-      await client.query('BEGIN');
+      await runner.startTransaction();
       // Serialise chain appends so concurrent writers cannot fork the chain.
-      await client.query('SELECT pg_advisory_xact_lock($1)', [AUDIT_CHAIN_LOCK]);
+      await runner.query('SELECT pg_advisory_xact_lock($1)', [AUDIT_CHAIN_LOCK]);
 
-      const previous = await client.query<{ record_hash: string }>(
+      const previous = await runner.query(
         'SELECT record_hash FROM audit_logs ORDER BY id DESC LIMIT 1',
-      );
-      const prevHash = previous.rows[0]?.record_hash ?? GENESIS_HASH;
+      ) as Array<{ record_hash: string }>;
+      const prevHash = previous[0]?.record_hash ?? GENESIS_HASH;
       const createdAt = new Date();
       const metadata = entry.metadata ?? {};
 
@@ -79,7 +80,7 @@ export class PostgresAuditRepository implements IAuditRepository {
       };
       const recordHash = computeAuditHash(prevHash, payload);
 
-      const inserted = await client.query<AuditRow>(
+      const inserted = await runner.query(
         `INSERT INTO audit_logs
           (event_type, actor_id, actor_email, target_type, target_id, metadata,
            ip, user_agent, prev_hash, record_hash, created_at)
@@ -98,15 +99,15 @@ export class PostgresAuditRepository implements IAuditRepository {
           recordHash,
           createdAt,
         ],
-      );
+      ) as AuditRow[];
 
-      await client.query('COMMIT');
-      return mapAudit(inserted.rows[0]);
+      await runner.commitTransaction();
+      return mapAudit(inserted[0]);
     } catch (error) {
-      await client.query('ROLLBACK');
+      await runner.rollbackTransaction();
       throw error;
     } finally {
-      client.release();
+      await runner.release();
     }
   }
 
@@ -137,7 +138,7 @@ export class PostgresAuditRepository implements IAuditRepository {
 
     const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
 
-    const countResult = await this.pool.query<{ count: string }>(
+    const countResult = await this.dataSource.query<{ count: string }[]>(
       `SELECT COUNT(*)::text AS count FROM audit_logs ${where}`,
       params,
     );
@@ -147,7 +148,7 @@ export class PostgresAuditRepository implements IAuditRepository {
     params.push((filters.page - 1) * filters.pageSize);
     const offsetParam = params.length;
 
-    const result = await this.pool.query<AuditRow>(
+    const result = await this.dataSource.query<AuditRow[]>(
       `SELECT * FROM audit_logs ${where}
        ORDER BY id DESC
        LIMIT $${limitParam} OFFSET $${offsetParam}`,
@@ -155,8 +156,8 @@ export class PostgresAuditRepository implements IAuditRepository {
     );
 
     return {
-      items: result.rows.map(mapAudit),
-      total: Number(countResult.rows[0]?.count ?? 0),
+      items: result.map(mapAudit),
+      total: Number(countResult[0]?.count ?? 0),
       page: filters.page,
       pageSize: filters.pageSize,
     };
@@ -167,23 +168,23 @@ export class PostgresAuditRepository implements IAuditRepository {
     targetId: string,
     limit: number,
   ): Promise<AuditRecord[]> {
-    const result = await this.pool.query<AuditRow>(
+    const result = await this.dataSource.query<AuditRow[]>(
       `SELECT * FROM audit_logs
        WHERE target_type = $1 AND target_id = $2
        ORDER BY id DESC
        LIMIT $3`,
       [targetType, targetId, limit],
     );
-    return result.rows.map(mapAudit);
+    return result.map(mapAudit);
   }
 
   async listAll(): Promise<AuditRecord[]> {
-    const result = await this.pool.query<AuditRow>('SELECT * FROM audit_logs ORDER BY id ASC');
-    return result.rows.map(mapAudit);
+    const result = await this.dataSource.query<AuditRow[]>('SELECT * FROM audit_logs ORDER BY id ASC');
+    return result.map(mapAudit);
   }
 
   async count(): Promise<number> {
-    const result = await this.pool.query<{ count: string }>('SELECT COUNT(*)::text AS count FROM audit_logs');
-    return Number(result.rows[0]?.count ?? 0);
+    const result = await this.dataSource.query<{ count: string }[]>('SELECT COUNT(*)::text AS count FROM audit_logs');
+    return Number(result[0]?.count ?? 0);
   }
 }

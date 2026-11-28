@@ -8,6 +8,8 @@ const illustrations = [
   { label: 'documents illustration', href: 'https://storyset.com/illustration/documents/rafiki' },
   { label: 'upload illustration', href: 'https://storyset.com/illustration/upload/rafiki' },
   { label: 'teamwork illustration', href: 'https://storyset.com/illustration/team-work/rafiki' },
+  { label: 'server illustration', href: 'https://storyset.com/illustration/server/bro' },
+  { label: 'data extraction illustration', href: 'https://storyset.com/illustration/data-extraction/rafiki' },
 ];
 
 export function CreditsPage() {
@@ -27,13 +29,10 @@ export function CreditsPage() {
       <section className="mx-auto max-w-3xl px-6 py-16">
         <p className="text-xs font-bold uppercase tracking-[.18em] text-[#628442]">Project information</p>
         <h1 className="mt-3 text-4xl font-semibold tracking-[-.045em]">Credits and licenses</h1>
-        <div className="mt-4 flex items-center gap-6">
-          <p className="max-w-2xl text-sm leading-6 text-slate-500">
-            SecureVault uses artwork from Storyset under its free-use attribution terms. The original source
-            for each illustration is listed below.
-          </p>
-          <img src="/illustrations/documents.svg" alt="" className="hidden h-24 w-32 shrink-0 object-contain sm:block" />
-        </div>
+        <p className="mt-4 max-w-2xl text-sm leading-6 text-slate-500">
+          SecureVault uses artwork from Storyset under its free-use attribution terms. The original source
+          for each illustration is listed below.
+        </p>
         <ul className="mt-8 divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white px-5">
           {illustrations.map(({ label, href }) => (
             <li key={href} className="py-4">

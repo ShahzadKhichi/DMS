@@ -1,12 +1,12 @@
-import { Document } from '../../src/domain/entities/Document';
-import { DocumentPermission } from '../../src/domain/entities/DocumentPermission';
+import { Document } from '../../src/entities/Document';
+import { DocumentPermission } from '../../src/entities/DocumentPermission';
 import type {
   IDocumentRepository,
   IPermissionRepository,
 } from '../../src/domain/repositories';
-import type { AuthUser } from '../../src/domain/types';
-import { PermissionService } from '../../src/application/services/PermissionService';
-import type { AuditService } from '../../src/application/services/AuditService';
+import type { AuthUser } from '../../src/types';
+import { PermissionService } from '../../src/services/PermissionService';
+import type { AuditService } from '../../src/services/AuditService';
 import type { RedisService } from '../../src/infrastructure/cache/RedisService';
 import { ForbiddenError } from '../../src/shared/errors';
 

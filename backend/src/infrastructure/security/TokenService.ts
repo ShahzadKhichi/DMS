@@ -1,8 +1,8 @@
 import { randomBytes, randomUUID } from 'crypto';
 import jwt from 'jsonwebtoken';
 import { injectable } from 'tsyringe';
-import { env } from '../../config/env';
-import type { UserRole } from '../../domain/types';
+import { env } from '../../config';
+import type { UserRole } from '../../types';
 import { UnauthorizedError } from '../../shared/errors';
 import { sha256Hex } from '../../shared/hash';
 

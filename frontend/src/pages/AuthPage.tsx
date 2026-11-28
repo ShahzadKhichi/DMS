@@ -6,9 +6,9 @@ import { useAuth } from '../context/AuthContext';
 
 type AuthFlow = 'login' | 'register' | 'verify-signup' | 'forgot' | 'reset-password';
 
-export function AuthPage() {
+export function AuthPage({ initialFlow = 'login' }: { initialFlow?: 'login' | 'register' }) {
   const { signIn, startSignUp, verifySignUp } = useAuth();
-  const [flow, setFlow] = useState<AuthFlow>('login');
+  const [flow, setFlow] = useState<AuthFlow>(initialFlow);
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState('');
   const [username, setUsername] = useState('');
@@ -65,12 +65,6 @@ export function AuthPage() {
     forgot: 'Enter your email and we’ll send a reset code if an account exists.',
     'reset-password': 'Enter the code from your email and choose a new password.',
   }[flow];
-  const heroImage = flow === 'login'
-    ? '/illustrations/storyset-secure-login.svg'
-    : flow === 'register' || flow === 'verify-signup'
-      ? '/illustrations/storage.svg'
-      : '/illustrations/secure.svg';
-
   return (
     <motion.main
       className="min-h-screen bg-[#f7f8fa] lg:grid lg:grid-cols-[1.05fr_.95fr]"
@@ -99,7 +93,7 @@ export function AuthPage() {
             Keep sensitive documents protected with client-side access controls, encrypted storage, and a tamper-evident audit trail.
           </p>
           <img
-            src={heroImage}
+            src="/illustrations/storyset-secure-login.svg"
             alt=""
             className="relative z-10 mt-5 h-40 w-full max-w-sm object-contain object-left xl:h-48"
           />

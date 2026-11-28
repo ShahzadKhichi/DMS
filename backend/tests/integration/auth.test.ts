@@ -1,6 +1,6 @@
 import request from 'supertest';
 import { container } from 'tsyringe';
-import { AuthService } from '../../src/application/services/AuthService';
+import { AuthService } from '../../src/services/AuthService';
 import {
   bearer,
   registerUser,
@@ -21,18 +21,37 @@ beforeEach(async () => {
 });
 
 afterAll(async () => {
-  await ctx.pool.end();
+  await ctx.close();
 });
 
 describe('Auth entity - registration, sessions and lockout', () => {
-  it('registers, authenticates, refreshes and logs out a user', async () => {
+  it('requires email OTP verification before issuing a session', async () => {
     const agent = request.agent(ctx.app);
-    const registration = await agent.post('/api/auth/register').send({
+    const started = await agent.post('/api/auth/register').send({
       email: 'Alice@Test.Local',
       username: 'alice',
       password: 'Password12345',
     });
 
+    expect(started.status).toBe(202);
+    expect(started.body.accessToken).toBeUndefined();
+    expect(started.body).not.toHaveProperty('code');
+
+    const loginBeforeVerification = await agent
+      .post('/api/auth/login')
+      .send({ email: 'alice@test.local', password: 'Password12345' });
+    expect(loginBeforeVerification.status).toBe(401);
+
+    const sentCode = ctx.email.latestCode('alice@test.local', 'registration');
+    const incorrectCode = sentCode === '000000' ? '000001' : '000000';
+    const rejected = await agent
+      .post('/api/auth/register/verify')
+      .send({ email: 'alice@test.local', code: incorrectCode });
+    expect(rejected.status).toBe(401);
+
+    const registration = await agent
+      .post('/api/auth/register/verify')
+      .send({ email: 'alice@test.local', code: sentCode });
     expect(registration.status).toBe(201);
     expect(registration.body.user).toMatchObject({
       email: 'alice@test.local',
@@ -70,6 +89,41 @@ describe('Auth entity - registration, sessions and lockout', () => {
       .get('/api/auth/me')
       .set(bearer(refreshed.body.accessToken));
     expect(denylisted.status).toBe(401);
+  });
+
+  it('resets passwords with a one-time email OTP without disclosing account existence', async () => {
+    await registerUser(ctx.app, { email: 'reset@test.local', username: 'resetuser' });
+
+    const requested = await request(ctx.app)
+      .post('/api/auth/password/forgot')
+      .send({ email: 'reset@test.local' });
+    const unknown = await request(ctx.app)
+      .post('/api/auth/password/forgot')
+      .send({ email: 'missing@test.local' });
+    expect(requested.status).toBe(202);
+    expect(unknown.status).toBe(requested.status);
+    expect(unknown.body).toEqual(requested.body);
+
+    const code = ctx.email.latestCode('reset@test.local', 'password-reset');
+    const wrongCode = code === '000000' ? '000001' : '000000';
+    const rejected = await request(ctx.app)
+      .post('/api/auth/password/reset')
+      .send({ email: 'reset@test.local', code: wrongCode, newPassword: 'NewPassword123' });
+    expect(rejected.status).toBe(401);
+
+    const reset = await request(ctx.app)
+      .post('/api/auth/password/reset')
+      .send({ email: 'reset@test.local', code, newPassword: 'NewPassword123' });
+    expect(reset.status).toBe(204);
+
+    const oldPassword = await request(ctx.app)
+      .post('/api/auth/login')
+      .send({ email: 'reset@test.local', password: 'Password12345' });
+    const newPassword = await request(ctx.app)
+      .post('/api/auth/login')
+      .send({ email: 'reset@test.local', password: 'NewPassword123' });
+    expect(oldPassword.status).toBe(401);
+    expect(newPassword.status).toBe(200);
   });
 
   it('rejects duplicate identities and invalid credentials', async () => {

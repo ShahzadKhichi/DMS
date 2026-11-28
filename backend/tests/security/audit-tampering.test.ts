@@ -1,7 +1,7 @@
 import request from 'supertest';
 import { container } from 'tsyringe';
-import { AuthService } from '../../src/application/services/AuthService';
-import { env } from '../../src/config/env';
+import { AuthService } from '../../src/services/AuthService';
+import { env } from '../../src/config';
 import {
   bearer,
   registerUser,
@@ -31,7 +31,7 @@ beforeEach(async () => {
 });
 
 afterAll(async () => {
-  await ctx.pool.end();
+  await ctx.close();
 });
 
 describe('Audit entity - adversarial tampering scenario', () => {

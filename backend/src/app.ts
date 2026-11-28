@@ -6,10 +6,10 @@ import cors from 'cors';
 import express, { type Express } from 'express';
 import helmet from 'helmet';
 import pinoHttp from 'pino-http';
-import { env } from './config/env';
-import { createApiRouter } from './interfaces/http/routes';
-import { errorHandler, notFoundHandler } from './interfaces/http/middleware/errorHandler';
-import { logger } from './shared/logger';
+import { env } from './config';
+import { createApiRouter } from './routes';
+import { errorHandler, notFoundHandler } from './middleware/errorHandler';
+import { logger } from './config/logger';
 
 export function createApp(): Express {
   const app = express();

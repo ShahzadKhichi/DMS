@@ -1,13 +1,13 @@
 import 'reflect-metadata';
-import type { Pool } from 'pg';
+import type { DataSource } from 'typeorm';
 import { container } from '../container';
 import { RedisService } from '../infrastructure/cache/RedisService';
-import { runMigrations } from '../infrastructure/db/migrate';
+import { runMigrations } from '../migrations/runner';
 
 async function main(): Promise<void> {
-  const pool = container.resolve<Pool>('Pool');
-  await runMigrations(pool);
-  await pool.end();
+  const dataSource = container.resolve<DataSource>('DataSource');
+  await runMigrations(dataSource);
+  await dataSource.destroy();
   await container.resolve(RedisService).close();
   // eslint-disable-next-line no-console
   console.log('Migrations applied');

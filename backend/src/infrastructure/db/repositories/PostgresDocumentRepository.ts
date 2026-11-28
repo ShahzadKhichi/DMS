@@ -1,8 +1,8 @@
-import type { Pool } from 'pg';
+import type { DataSource } from 'typeorm';
 import { inject, injectable } from 'tsyringe';
-import { Document } from '../../../domain/entities/Document';
+import { Document } from '../../../entities/Document';
 import type { DocumentAccess, IDocumentRepository } from '../../../domain/repositories';
-import type { EffectivePermission, IntegrityStatus } from '../../../domain/types';
+import type { EffectivePermission, IntegrityStatus } from '../../../types';
 
 interface DocumentRow {
   id: string;
@@ -52,51 +52,21 @@ function mapDocument(row: DocumentRow): Document {
 
 @injectable()
 export class PostgresDocumentRepository implements IDocumentRepository {
-  constructor(@inject('Pool') private readonly pool: Pool) {}
+  constructor(@inject('DataSource') private readonly dataSource: DataSource) {}
 
   async create(document: Document): Promise<void> {
-    await this.pool.query(
-      `INSERT INTO documents (
-        id, owner_id, title, original_filename, mime_type, size_bytes, sha256,
-        storage_path, wrapped_dek, dek_iv, dek_tag, signature, version,
-        integrity_status, is_deleted, deleted_at, created_at, updated_at
-      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)`,
-      [
-        document.id,
-        document.ownerId,
-        document.title,
-        document.originalFilename,
-        document.mimeType,
-        document.sizeBytes,
-        document.sha256,
-        document.storagePath,
-        document.wrappedDek,
-        document.dekIv,
-        document.dekTag,
-        document.signature,
-        document.version,
-        document.integrityStatus,
-        document.isDeleted,
-        document.deletedAt,
-        document.createdAt,
-        document.updatedAt,
-      ],
-    );
+    await this.dataSource.getRepository(Document).insert(document);
   }
 
   async findById(id: string): Promise<Document | null> {
-    const result = await this.pool.query<DocumentRow>(
-      'SELECT * FROM documents WHERE id = $1 AND is_deleted = FALSE LIMIT 1',
-      [id],
-    );
-    return result.rows[0] ? mapDocument(result.rows[0]) : null;
+    return this.dataSource.getRepository(Document).findOneBy({ id, isDeleted: false });
   }
 
   async listForUser(
     userId: string,
     scope: 'owned' | 'shared' | 'all',
   ): Promise<DocumentAccess[]> {
-    const result = await this.pool.query<DocumentRow>(
+    const result = await this.dataSource.query<DocumentRow[]>(
       `SELECT * FROM (
          SELECT d.*, 'owner'::text AS effective_permission, NULL::timestamptz AS share_expires_at
          FROM documents d
@@ -117,7 +87,7 @@ export class PostgresDocumentRepository implements IDocumentRepository {
       [userId, scope],
     );
 
-    return result.rows.map((row) => ({
+    return result.map((row) => ({
       document: mapDocument(row),
       effectivePermission: row.effective_permission ?? 'viewer',
       shareExpiresAt: row.share_expires_at ?? null,
@@ -125,38 +95,22 @@ export class PostgresDocumentRepository implements IDocumentRepository {
   }
 
   async updateTitle(id: string, title: string): Promise<void> {
-    await this.pool.query(
-      'UPDATE documents SET title = $2, updated_at = now() WHERE id = $1',
-      [id, title],
-    );
+    await this.dataSource.getRepository(Document).update(id, { title });
   }
 
   async updateIntegrityStatus(id: string, status: IntegrityStatus): Promise<void> {
-    await this.pool.query(
-      'UPDATE documents SET integrity_status = $2, updated_at = now() WHERE id = $1',
-      [id, status],
-    );
+    await this.dataSource.getRepository(Document).update(id, { integrityStatus: status });
   }
 
   async softDelete(id: string): Promise<void> {
-    await this.pool.query(
-      'UPDATE documents SET is_deleted = TRUE, deleted_at = now(), updated_at = now() WHERE id = $1',
-      [id],
-    );
+    await this.dataSource.getRepository(Document).update(id, { isDeleted: true, deletedAt: new Date() });
   }
 
   async countByOwner(ownerId: string): Promise<number> {
-    const result = await this.pool.query<{ count: string }>(
-      'SELECT COUNT(*)::text AS count FROM documents WHERE owner_id = $1 AND is_deleted = FALSE',
-      [ownerId],
-    );
-    return Number(result.rows[0]?.count ?? 0);
+    return this.dataSource.getRepository(Document).countBy({ ownerId, isDeleted: false });
   }
 
   async countAll(): Promise<number> {
-    const result = await this.pool.query<{ count: string }>(
-      'SELECT COUNT(*)::text AS count FROM documents WHERE is_deleted = FALSE',
-    );
-    return Number(result.rows[0]?.count ?? 0);
+    return this.dataSource.getRepository(Document).countBy({ isDeleted: false });
   }
 }

@@ -1,4 +1,4 @@
-import type { Pool } from 'pg';
+import type { DataSource } from 'typeorm';
 import { inject, injectable } from 'tsyringe';
 import type { IdempotencyRecord, IIdempotencyRepository } from '../../../domain/repositories';
 
@@ -24,16 +24,16 @@ function mapRecord(row: IdempotencyRow): IdempotencyRecord {
 
 @injectable()
 export class PostgresIdempotencyRepository implements IIdempotencyRepository {
-  constructor(@inject('Pool') private readonly pool: Pool) {}
+  constructor(@inject('DataSource') private readonly dataSource: DataSource) {}
 
   async find(userId: string, key: string): Promise<IdempotencyRecord | null> {
-    const result = await this.pool.query<IdempotencyRow>(
+    const result = await this.dataSource.query<IdempotencyRow[]>(
       `SELECT * FROM idempotency_keys
        WHERE user_id = $1 AND key = $2 AND expires_at > now()
        LIMIT 1`,
       [userId, key],
     );
-    return result.rows[0] ? mapRecord(result.rows[0]) : null;
+    return result[0] ? mapRecord(result[0]) : null;
   }
 
   async tryInsert(
@@ -42,14 +42,14 @@ export class PostgresIdempotencyRepository implements IIdempotencyRepository {
     requestHash: string,
     expiresAt: Date,
   ): Promise<boolean> {
-    const result = await this.pool.query(
+    const result = await this.dataSource.query<{ key: string }[]>(
       `INSERT INTO idempotency_keys (user_id, key, request_hash, expires_at)
        VALUES ($1, $2, $3, $4)
        ON CONFLICT (user_id, key) DO NOTHING
        RETURNING key`,
       [userId, key, requestHash, expiresAt],
     );
-    return (result.rowCount ?? 0) === 1;
+    return result.length === 1;
   }
 
   async complete(
@@ -58,7 +58,7 @@ export class PostgresIdempotencyRepository implements IIdempotencyRepository {
     statusCode: number,
     responseBody: unknown,
   ): Promise<void> {
-    await this.pool.query(
+    await this.dataSource.query(
       `UPDATE idempotency_keys
        SET status_code = $3, response_body = $4::jsonb
        WHERE user_id = $1 AND key = $2`,
@@ -67,13 +67,13 @@ export class PostgresIdempotencyRepository implements IIdempotencyRepository {
   }
 
   async remove(userId: string, key: string): Promise<void> {
-    await this.pool.query(
+    await this.dataSource.query(
       'DELETE FROM idempotency_keys WHERE user_id = $1 AND key = $2',
       [userId, key],
     );
   }
 
   async deleteExpired(): Promise<void> {
-    await this.pool.query('DELETE FROM idempotency_keys WHERE expires_at <= now()');
+    await this.dataSource.query('DELETE FROM idempotency_keys WHERE expires_at <= now()');
   }
 }

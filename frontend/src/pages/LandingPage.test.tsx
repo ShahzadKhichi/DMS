@@ -11,7 +11,7 @@ describe('LandingPage', () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByRole('heading', { name: /your documents, under your control/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /your documents/i })).toHaveTextContent('under your control.');
     expect(screen.getByRole('link', { name: 'Get started' })).toHaveAttribute('href', '/signup');
     expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
     expect(screen.getByRole('img', { name: 'Secure digital infrastructure' })).toHaveAttribute(

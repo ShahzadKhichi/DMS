@@ -2,7 +2,7 @@ import type {
   IdempotencyRecord,
   IIdempotencyRepository,
 } from '../../src/domain/repositories';
-import { IdempotencyService } from '../../src/application/services/IdempotencyService';
+import { IdempotencyService } from '../../src/services/IdempotencyService';
 import { BadRequestError, ConflictError } from '../../src/shared/errors';
 
 class InMemoryIdempotencyRepository implements IIdempotencyRepository {

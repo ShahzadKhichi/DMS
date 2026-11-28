@@ -1,4 +1,4 @@
-import { User } from '../../src/domain/entities/User';
+import { User } from '../../src/entities/User';
 import { PasswordService } from '../../src/infrastructure/crypto/PasswordService';
 
 function makeUser(overrides: Partial<{

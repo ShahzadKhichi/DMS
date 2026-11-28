@@ -7,8 +7,8 @@ import {
   verify,
 } from 'crypto';
 import { injectable } from 'tsyringe';
-import { env } from '../../config/env';
-import type { Document } from '../../domain/entities/Document';
+import { env } from '../../config';
+import type { Document } from '../../entities/Document';
 import { canonicalize, sha256Hex } from '../../shared/hash';
 
 export interface EncryptedPayload {

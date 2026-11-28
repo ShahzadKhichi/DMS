@@ -25,6 +25,10 @@ export class RedisService {
     return (await this.client.exists(key)) === 1;
   }
 
+  async ttl(key: string): Promise<number> {
+    return this.client.ttl(key);
+  }
+
   async setDenylist(jti: string, ttlSeconds: number): Promise<void> {
     if (ttlSeconds > 0) {
       await this.client.set(`denylist:jti:${jti}`, '1', 'EX', ttlSeconds);

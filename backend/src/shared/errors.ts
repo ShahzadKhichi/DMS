@@ -46,3 +46,9 @@ export class IntegrityError extends AppError {
     super(409, 'INTEGRITY_VIOLATION', message);
   }
 }
+
+export class ServiceUnavailableError extends AppError {
+  constructor(message = 'A required service is temporarily unavailable') {
+    super(503, 'SERVICE_UNAVAILABLE', message);
+  }
+}

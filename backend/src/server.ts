@@ -1,21 +1,21 @@
 import 'reflect-metadata';
 import http from 'http';
 import type { Worker } from 'bullmq';
-import type { Pool } from 'pg';
-import { AuthService } from './application/services/AuthService';
+import type { DataSource } from 'typeorm';
+import { AuthService } from './services/AuthService';
 import { createApp } from './app';
 import { container } from './container';
-import { env } from './config/env';
+import { env } from './config';
 import { RedisService } from './infrastructure/cache/RedisService';
-import { runMigrations } from './infrastructure/db/migrate';
+import { runMigrations } from './migrations/runner';
 import { QueueService } from './infrastructure/queue/QueueService';
 import { startWorkers } from './infrastructure/queue/workers';
 import { SocketService } from './infrastructure/websocket/SocketService';
-import { logger } from './shared/logger';
+import { logger } from './config/logger';
 
 async function main(): Promise<void> {
-  const pool = container.resolve<Pool>('Pool');
-  await runMigrations(pool);
+  const dataSource = container.resolve<DataSource>('DataSource');
+  await runMigrations(dataSource);
   await container.resolve(AuthService).ensureAdmin();
 
   const app = createApp();
@@ -39,7 +39,10 @@ async function main(): Promise<void> {
     await Promise.allSettled(workers.map((worker: Worker) => worker.close()));
     await Promise.allSettled([container.resolve(QueueService).close()]);
     container.resolve(SocketService).close();
-    await Promise.allSettled([container.resolve(RedisService).close(), pool.end()]);
+    await Promise.allSettled([
+      container.resolve(RedisService).close(),
+      dataSource.isInitialized ? dataSource.destroy() : Promise.resolve(),
+    ]);
     process.exit(0);
   };
 
