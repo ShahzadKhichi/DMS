@@ -1,7 +1,6 @@
 import { Document } from '../../src/domain/entities/Document';
 import { DocumentPermission } from '../../src/domain/entities/DocumentPermission';
 import type {
-  DocumentAccess,
   IDocumentRepository,
   IPermissionRepository,
 } from '../../src/domain/repositories';
@@ -53,6 +52,24 @@ function makeDocument(): Document {
   );
 }
 
+function makePermission(overrides: Partial<{
+  id: string;
+  permission: 'viewer' | 'editor';
+  expiresAt: Date | null;
+  revokedAt: Date | null;
+}> = {}): DocumentPermission {
+  return new DocumentPermission(
+    overrides.id ?? 'perm-1',
+    'doc-1',
+    viewer.id,
+    overrides.permission ?? 'viewer',
+    owner.id,
+    overrides.expiresAt ?? null,
+    overrides.revokedAt ?? null,
+    new Date(),
+  );
+}
+
 class FakeRedis {
   private readonly store = new Map<string, string>();
 
@@ -71,7 +88,22 @@ class FakeRedis {
   }
 }
 
-describe('PermissionService', () => {
+describe('DocumentPermission entity', () => {
+  it('is active when not revoked and not expired', () => {
+    expect(makePermission().isActive()).toBe(true);
+  });
+
+  it('is inactive when revoked', () => {
+    expect(makePermission({ revokedAt: new Date() }).isActive()).toBe(false);
+  });
+
+  it('is inactive when its expiry has passed', () => {
+    expect(makePermission({ expiresAt: new Date(Date.now() - 1000) }).isActive()).toBe(false);
+    expect(makePermission({ expiresAt: new Date(Date.now() + 60_000) }).isActive()).toBe(true);
+  });
+});
+
+describe('Permission entity - PermissionService authorization', () => {
   let document: Document;
   let permission: DocumentPermission | null;
   let redis: FakeRedis;
@@ -107,16 +139,7 @@ describe('PermissionService', () => {
   });
 
   it('returns the granted viewer permission to a grantee', async () => {
-    permission = new DocumentPermission(
-      'perm-1',
-      document.id,
-      viewer.id,
-      'viewer',
-      owner.id,
-      null,
-      null,
-      new Date(),
-    );
+    permission = makePermission({ permission: 'viewer' });
 
     await expect(service.getEffectivePermission(viewer.id, document.id)).resolves.toBe('viewer');
     await expect(service.assertRead(viewer, document.id)).resolves.toMatchObject({
@@ -138,58 +161,22 @@ describe('PermissionService', () => {
   });
 
   it('treats revoked and expired grants as no permission', async () => {
-    permission = new DocumentPermission(
-      'perm-1',
-      document.id,
-      viewer.id,
-      'viewer',
-      owner.id,
-      null,
-      new Date(),
-      new Date(),
-    );
+    permission = makePermission({ revokedAt: new Date() });
     await expect(service.getEffectivePermission(viewer.id, document.id)).resolves.toBeNull();
 
-    permission = new DocumentPermission(
-      'perm-2',
-      document.id,
-      viewer.id,
-      'viewer',
-      owner.id,
-      new Date(Date.now() - 1000),
-      null,
-      new Date(),
-    );
+    permission = makePermission({ expiresAt: new Date(Date.now() - 1000) });
     await expect(service.getEffectivePermission(viewer.id, document.id)).resolves.toBeNull();
   });
 
   it('allows editors to modify documents', async () => {
-    permission = new DocumentPermission(
-      'perm-1',
-      document.id,
-      viewer.id,
-      'editor',
-      owner.id,
-      null,
-      null,
-      new Date(),
-    );
+    permission = makePermission({ permission: 'editor' });
     await expect(service.assertEdit(viewer, document.id)).resolves.toMatchObject({
       permission: 'editor',
     });
   });
 
   it('invalidates cached grants immediately when the document version changes', async () => {
-    permission = new DocumentPermission(
-      'perm-1',
-      document.id,
-      viewer.id,
-      'viewer',
-      owner.id,
-      null,
-      null,
-      new Date(),
-    );
+    permission = makePermission({ permission: 'viewer' });
     await expect(service.getEffectivePermission(viewer.id, document.id)).resolves.toBe('viewer');
 
     permission = null;
@@ -198,6 +185,3 @@ describe('PermissionService', () => {
     await expect(service.getEffectivePermission(viewer.id, document.id)).resolves.toBeNull();
   });
 });
-
-// Keep the unused type import meaningful for future repository-based tests.
-export type _DocumentAccess = DocumentAccess;

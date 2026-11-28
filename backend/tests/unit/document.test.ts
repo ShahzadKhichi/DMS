@@ -1,11 +1,16 @@
 import { Document } from '../../src/domain/entities/Document';
 import { CryptoService } from '../../src/infrastructure/crypto/CryptoService';
 
-function sampleDocument(): Document {
+function sampleDocument(overrides: Partial<{
+  id: string;
+  ownerId: string;
+  title: string;
+  version: number;
+}> = {}): Document {
   return new Document(
-    '11111111-1111-4111-8111-111111111111',
-    '22222222-2222-4222-8222-222222222222',
-    'Quarterly report',
+    overrides.id ?? '11111111-1111-4111-8111-111111111111',
+    overrides.ownerId ?? '22222222-2222-4222-8222-222222222222',
+    overrides.title ?? 'Quarterly report',
     'report.pdf',
     'application/pdf',
     128,
@@ -15,7 +20,7 @@ function sampleDocument(): Document {
     'iv',
     'tag',
     'signature',
-    1,
+    overrides.version ?? 1,
     'unverified',
     false,
     null,
@@ -24,7 +29,33 @@ function sampleDocument(): Document {
   );
 }
 
-describe('CryptoService', () => {
+describe('Document entity', () => {
+  it('identifies its owner', () => {
+    const document = sampleDocument();
+
+    expect(document.isOwner(document.ownerId)).toBe(true);
+    expect(document.isOwner('another-user')).toBe(false);
+  });
+
+  it('builds a stable signed manifest without mutable presentation fields', () => {
+    const document = sampleDocument({ title: 'Renamed later' });
+    const manifest = document.manifest();
+
+    expect(manifest).toEqual({
+      documentId: document.id,
+      ownerId: document.ownerId,
+      sha256: document.sha256,
+      originalFilename: 'report.pdf',
+      sizeBytes: 128,
+      version: 1,
+    });
+    expect(manifest).not.toHaveProperty('title');
+    expect(manifest).not.toHaveProperty('storagePath');
+    expect(manifest).not.toHaveProperty('wrappedDek');
+  });
+});
+
+describe('Document entity - cryptographic protection', () => {
   const crypto = new CryptoService();
 
   it('round-trips AES-256-GCM authenticated encryption', () => {
@@ -47,7 +78,7 @@ describe('CryptoService', () => {
     expect(() => crypto.decrypt(tampered, key)).toThrow();
   });
 
-  it('wraps and unwraps data encryption keys with the master KEK', () => {
+  it('wraps and unwraps per-document data encryption keys with the master KEK', () => {
     const dek = crypto.generateDataKey();
     const wrapped = crypto.wrapKey(dek);
 

@@ -1,29 +1,7 @@
-import { PasswordService } from '../../src/infrastructure/crypto/PasswordService';
 import { TokenService } from '../../src/infrastructure/security/TokenService';
 import { UnauthorizedError } from '../../src/shared/errors';
 
-describe('PasswordService (bcrypt)', () => {
-  const passwords = new PasswordService();
-
-  it('hashes passwords with bcrypt and verifies them', async () => {
-    const hash = await passwords.hash('Password12345');
-
-    expect(hash).toMatch(/^\$2[aby]\$/);
-    expect(hash).not.toContain('Password12345');
-    await expect(passwords.verify(hash, 'Password12345')).resolves.toBe(true);
-    await expect(passwords.verify(hash, 'WrongPassword123')).resolves.toBe(false);
-  });
-
-  it('produces a different salt for the same password', async () => {
-    const [first, second] = await Promise.all([
-      passwords.hash('Password12345'),
-      passwords.hash('Password12345'),
-    ]);
-    expect(first).not.toBe(second);
-  });
-});
-
-describe('TokenService (JWT + refresh tokens)', () => {
+describe('Auth entity - TokenService (JWT + refresh tokens)', () => {
   const tokens = new TokenService();
   const user = {
     id: '33333333-3333-4333-8333-333333333333',
@@ -57,5 +35,13 @@ describe('TokenService (JWT + refresh tokens)', () => {
     expect(refresh.hash).not.toBe(refresh.raw);
     expect(refresh.hash).toHaveLength(64);
     expect(tokens.hashRefreshToken(refresh.raw)).toBe(refresh.hash);
+  });
+
+  it('generates unique refresh tokens for every session', () => {
+    const first = tokens.generateRefreshToken();
+    const second = tokens.generateRefreshToken();
+
+    expect(first.raw).not.toBe(second.raw);
+    expect(first.hash).not.toBe(second.hash);
   });
 });

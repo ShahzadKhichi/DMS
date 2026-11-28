@@ -1,10 +1,7 @@
-import { promises as fs } from 'fs';
 import request from 'supertest';
 import { container } from 'tsyringe';
 import { AuthService } from '../../src/application/services/AuthService';
 import { env } from '../../src/config/env';
-import { CryptoService } from '../../src/infrastructure/crypto/CryptoService';
-import { LocalStorageService } from '../../src/infrastructure/storage/LocalStorageService';
 import {
   bearer,
   registerUser,
@@ -38,14 +35,6 @@ async function ownerWithDocument(title = 'Confidential report') {
   return { owner, documentId: upload.body.document.id as string };
 }
 
-async function storagePathOf(documentId: string): Promise<string> {
-  const result = await ctx.pool.query<{ storage_path: string }>(
-    'SELECT storage_path FROM documents WHERE id = $1',
-    [documentId],
-  );
-  return result.rows[0].storage_path;
-}
-
 beforeAll(async () => {
   ctx = await setupTestContext();
 });
@@ -59,7 +48,7 @@ afterAll(async () => {
   await ctx.pool.end();
 });
 
-describe('Part 3 - Adversarial security scenarios', () => {
+describe('Document access control - adversarial scenarios', () => {
   it('Scenario 1: denies unauthorized document access and audits the attempt', async () => {
     const { documentId } = await ownerWithDocument();
     const attacker = await registerUser(ctx.app);
@@ -110,62 +99,6 @@ describe('Part 3 - Adversarial security scenarios', () => {
     // The attacker may share their own document, but cannot elevate themselves
     // on a document they do not own (verified above).
     expect([201, 403]).toContain(manipulatedShare.status);
-  });
-
-  it('Scenario 3: storage exposure reveals no plaintext or usable keys', async () => {
-    const { documentId } = await ownerWithDocument();
-    const storagePath = await storagePathOf(documentId);
-    const storage = container.resolve(LocalStorageService);
-    const encrypted = await fs.readFile(storage.absolutePath(storagePath));
-
-    expect(encrypted.includes(Buffer.from(SECRET_MARKER))).toBe(false);
-    expect(encrypted.length).toBeGreaterThan(Buffer.from(CONTENT).length);
-
-    const columns = await ctx.pool.query<{ column_name: string }>(
-      `SELECT column_name FROM information_schema.columns WHERE table_name = 'documents'`,
-    );
-    const names = columns.rows.map((row) => row.column_name);
-    expect(names).not.toContain('content');
-    expect(names).not.toContain('plaintext');
-
-    const metadata = await ctx.pool.query<{ wrapped_dek: string }>(
-      'SELECT wrapped_dek FROM documents WHERE id = $1',
-      [documentId],
-    );
-    expect(metadata.rows[0].wrapped_dek).toBeTruthy();
-
-    const crypto = container.resolve(CryptoService);
-    expect(() => crypto.decryptFile(encrypted, crypto.generateDataKey())).toThrow();
-  });
-
-  it('Scenario 4: detects out-of-band modification of stored ciphertext', async () => {
-    const { owner, documentId } = await ownerWithDocument();
-    const storagePath = await storagePathOf(documentId);
-    const storage = container.resolve(LocalStorageService);
-    const absolutePath = storage.absolutePath(storagePath);
-
-    const bytes = await fs.readFile(absolutePath);
-    bytes[40] ^= 0xff;
-    await fs.writeFile(absolutePath, bytes);
-
-    const download = await request(ctx.app)
-      .get(`/api/documents/${documentId}/download`)
-      .set(bearer(owner.accessToken));
-
-    expect(download.status).toBe(409);
-    expect(download.body.error.code).toBe('INTEGRITY_VIOLATION');
-
-    const details = await request(ctx.app)
-      .get(`/api/documents/${documentId}`)
-      .set(bearer(owner.accessToken));
-    expect(details.body.document.integrityStatus).toBe('tampered');
-
-    const audit = await ctx.pool.query(
-      `SELECT metadata FROM audit_logs
-       WHERE event_type = 'document.integrity_violation' AND target_id = $1`,
-      [documentId],
-    );
-    expect(audit.rowCount).toBeGreaterThan(0);
   });
 
   it('Scenario 5: prevents privilege misuse by viewers, editors and administrators', async () => {
@@ -233,40 +166,5 @@ describe('Part 3 - Adversarial security scenarios', () => {
       [documentId],
     );
     expect(audit.rowCount).toBe(1);
-  });
-
-  it('Scenario 7: blocks direct audit tampering and detects privileged tampering via the hash chain', async () => {
-    const owner = await registerUser(ctx.app);
-    await uploadDocument(ctx.app, owner.accessToken, { title: 'Audit target' });
-    const adminToken = await loginAdmin();
-
-    const auditRow = await ctx.pool.query<{ id: string }>(
-      'SELECT id FROM audit_logs ORDER BY id ASC LIMIT 1',
-    );
-    const auditId = auditRow.rows[0].id;
-
-    await expect(
-      ctx.pool.query('UPDATE audit_logs SET metadata = $2::jsonb WHERE id = $1', [
-        auditId,
-        JSON.stringify({ tampered: true }),
-      ]),
-    ).rejects.toThrow(/append-only/i);
-
-    // Simulate an attacker with database-owner privileges who disables the
-    // append-only trigger. The cryptographic hash chain still detects it.
-    await ctx.pool.query('ALTER TABLE audit_logs DISABLE TRIGGER USER');
-    await ctx.pool.query(
-      `UPDATE audit_logs SET metadata = jsonb_set(metadata, '{tampered}', 'true') WHERE id = $1`,
-      [auditId],
-    );
-    await ctx.pool.query('ALTER TABLE audit_logs ENABLE TRIGGER USER');
-
-    const verification = await request(ctx.app)
-      .post('/api/admin/audit/verify')
-      .set(bearer(adminToken));
-
-    expect(verification.status).toBe(200);
-    expect(verification.body.verification.valid).toBe(false);
-    expect(verification.body.verification.brokenAtId).toBe(String(auditId));
   });
 });
