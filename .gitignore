@@ -1,0 +1,30 @@
+# dependencies
+node_modules/
+.pnp/
+.pnp.js
+
+# builds
+dist/
+build/
+*.tsbuildinfo
+
+# environment & secrets
+.env
+.env.*
+!.env.example
+
+# runtime data
+backend/storage/
+backend/logs/
+*.log
+coverage/
+
+# editor / OS
+.DS_Store
+.idea/
+.vscode/
+
+# test artefacts
+junit.xml
+test-results/
+playwright-report/
