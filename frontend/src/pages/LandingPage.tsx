@@ -137,7 +137,7 @@ export function LandingPage() {
           <div className="inline-flex items-center gap-2 rounded-full border border-[#dce8d1] bg-white/80 px-3 py-1.5 text-xs font-semibold text-[#456432]">
             <ShieldCheck size={14} /> Private document management
           </div>
-          <h1 className="mt-6 text-5xl font-semibold leading-[1.06] tracking-[-.055em] sm:text-6xl lg:text-[4.25rem]">
+          <h1 className="mt-6 text-4xl font-semibold leading-[1.06] tracking-[-.055em] sm:text-5xl lg:text-6xl xl:text-[4.25rem]">
             Your documents,<br />under your <span className="text-[#6f934d]">control.</span>
           </h1>
           <p className="mt-6 max-w-xl text-base leading-7 text-slate-500 sm:text-lg">

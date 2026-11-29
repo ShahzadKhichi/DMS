@@ -22,6 +22,12 @@ describe('ResetPasswordPage', () => {
       </MemoryRouter>,
     );
 
+    expect(screen.getByRole('img', { name: 'Secure password recovery illustration' })).toHaveAttribute(
+      'src',
+      '/illustrations/storyset-server.svg',
+    );
+    expect(screen.getByRole('list', { name: 'Password reset progress' })).toBeInTheDocument();
+
     fireEvent.change(screen.getByLabelText('New password'), { target: { value: 'NewPassword123' } });
     fireEvent.change(screen.getByLabelText('Confirm new password'), { target: { value: 'NewPassword123' } });
     fireEvent.click(screen.getByRole('button', { name: /save new password/i }));

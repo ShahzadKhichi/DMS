@@ -18,6 +18,17 @@ npm --prefix frontend run dev
 
 Vite serves the app at `http://localhost:5173` by default and proxies `/api` and `/socket.io` to the backend on port `4000`.
 
+## Containerized frontend
+
+The root Compose stack builds the frontend for production and serves it with Nginx at [http://localhost:8080](http://localhost:8080). Nginx also provides SPA route fallback and forwards `/api` and `/socket.io` traffic to the backend container:
+
+```sh
+docker compose up --build -d
+docker compose logs -f frontend
+```
+
+The frontend and API are exposed as one same-origin application; the backend port is not published to the host.
+
 ## Pages and behavior
 
 - `/` — public landing page with responsive navigation, feature sections, Storyset artwork, smooth anchor scrolling, and signup/sign-in links.
@@ -37,11 +48,13 @@ Frontend tests live separately from page source under `src/test/`:
 ```text
 src/test/
 ├── setup.ts
+├── api/
+├── context/
 └── pages/
     ├── AuthPage.test.tsx
-    ├── CreditsPage.test.tsx
-    ├── DocumentAuditDialog.test.tsx
-    └── LandingPage.test.tsx
+    ├── DashboardPage.test.tsx
+    ├── ResetPasswordPage.test.tsx
+    └── ...
 ```
 
 Run the frontend suite and production typecheck/build from the repository root:

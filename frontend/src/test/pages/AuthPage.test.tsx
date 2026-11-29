@@ -39,6 +39,10 @@ describe('AuthPage verification and recovery flows', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Create secure account' }));
 
     await screen.findByRole('heading', { name: 'Check your email' });
+    expect(screen.getByRole('img', { name: 'Illustration of people working together' })).toHaveAttribute(
+      'src',
+      '/illustrations/storyset-teamwork.svg',
+    );
     expect(auth.startSignUp).toHaveBeenCalledWith('new@example.com', 'newuser', 'Password12345');
     expect(auth.verifySignUp).not.toHaveBeenCalled();
 
@@ -48,32 +52,35 @@ describe('AuthPage verification and recovery flows', () => {
     await waitFor(() => expect(auth.verifySignUp).toHaveBeenCalledWith('new@example.com', '123456'));
   });
 
-  it('keeps the same illustration on the left through login, signup, and recovery', async () => {
+  it('gives login, signup, and recovery distinct left-side illustrations and copy', async () => {
     render(
       <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
         <AuthPage initialFlow="login" />
       </MemoryRouter>,
     );
 
-    const illustration = screen.getByRole('img', { name: 'Secure document access illustration' });
+    const illustration = screen.getByRole('img', { name: 'Secure login illustration' });
     expect(illustration).toHaveAttribute('src', '/illustrations/storyset-secure-login.svg');
     expect(illustration.closest('section')).toHaveClass('lg:flex');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Your files. Your keys. Your control.');
 
     fireEvent.click(screen.getByRole('button', { name: 'Forgot password?' }));
     await screen.findByRole('heading', { name: 'Forgot your password?' });
-    expect(screen.getByRole('img', { name: 'Secure document access illustration' })).toHaveAttribute(
+    expect(screen.getByRole('img', { name: 'Illustration of protected documents' })).toHaveAttribute(
       'src',
-      '/illustrations/storyset-secure-login.svg',
+      '/illustrations/storyset-documents.svg',
     );
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('A safe path back starts with your email.');
 
     fireEvent.click(screen.getByRole('button', { name: /back to sign in/i }));
     await screen.findByRole('heading', { name: 'Welcome back' });
     fireEvent.click(screen.getByRole('button', { name: 'Create an account' }));
     await screen.findByRole('heading', { name: 'Create your account' });
-    expect(screen.getByRole('img', { name: 'Secure document access illustration' })).toHaveAttribute(
+    expect(screen.getByRole('img', { name: 'Illustration of adding documents to a workspace' })).toHaveAttribute(
       'src',
-      '/illustrations/storyset-secure-login.svg',
+      '/illustrations/storyset-upload.svg',
     );
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('A better home for important documents.');
   });
 
   it('verifies a password-reset OTP before routing to the new-password page', async () => {
@@ -93,6 +100,10 @@ describe('AuthPage verification and recovery flows', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Forgot password?' }));
     await screen.findByRole('button', { name: 'Send reset code' });
+    expect(screen.getByRole('img', { name: 'Illustration of protected documents' })).toHaveAttribute(
+      'src',
+      '/illustrations/storyset-documents.svg',
+    );
     fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'user@example.com' } });
     fireEvent.click(screen.getByRole('button', { name: /send reset code/i }));
 
@@ -100,6 +111,10 @@ describe('AuthPage verification and recovery flows', () => {
     expect(api.requestPasswordReset).toHaveBeenCalledWith('user@example.com');
 
     await screen.findByLabelText(/verification code/i);
+    expect(screen.getByRole('img', { name: 'Illustration of secure data verification' })).toHaveAttribute(
+      'src',
+      '/illustrations/storyset-data-extraction.svg',
+    );
     fireEvent.change(screen.getByLabelText(/verification code/i), { target: { value: '654321' } });
     fireEvent.click(screen.getByRole('button', { name: /verify code/i }));
 

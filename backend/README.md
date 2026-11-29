@@ -8,7 +8,20 @@ The backend is a TypeScript REST API built with Express, TypeORM, PostgreSQL, an
 - PostgreSQL 16 and Redis 7.
 - SMTP credentials to deliver registration and password-recovery OTPs.
 
-From the repository root, start the default PostgreSQL and Redis containers with `docker compose up -d`.
+For host-based backend development, start PostgreSQL and Redis from the repository root with `docker compose up -d postgres redis`.
+
+## Containerized stack
+
+The root Compose file builds the API image and runs it with PostgreSQL and Redis. The API waits for both data services to become healthy, applies migrations at startup, and stores encrypted documents in a persistent named volume. It is not published directly to the host; the frontend's Nginx container proxies API and Socket.IO requests to it.
+
+Create `backend/.env` from `.env.example` and configure the required keys, administrator password, and SMTP credentials, then start the entire stack from the repository root:
+
+```sh
+docker compose up --build -d
+docker compose logs -f backend
+```
+
+The API health endpoints are available through the frontend at `/api/health` and `/api/health/ready`. For local API development outside Docker, start only the backing services with `docker compose up -d postgres redis`.
 
 ## Configuration
 
@@ -52,7 +65,7 @@ npm --prefix backend run dev
 
 The development server applies database migrations and ensures the bootstrap administrator exists at startup. The API defaults to `http://localhost:4000`; health checks are available at `/api/health` and `/api/health/ready`.
 
-When deploying behind a reverse proxy, set `TRUST_PROXY_HOPS` to the exact number of trusted hops. Do not expose the API directly while trusting forwarded client IP headers.
+When deploying behind a reverse proxy, set `TRUST_PROXY_HOPS` to the exact number of trusted hops. The Compose stack uses one internal Nginx proxy and does not publish the backend port. Do not expose the API directly while trusting forwarded client IP headers.
 
 ## API workflows
 

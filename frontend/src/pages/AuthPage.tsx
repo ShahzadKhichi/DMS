@@ -7,6 +7,68 @@ import { useAuth } from '../context/AuthContext';
 
 type AuthFlow = 'login' | 'register' | 'verify-signup' | 'forgot' | 'verify-reset';
 
+const leftPanelContent: Record<AuthFlow, {
+  background: string;
+  eyebrow: string;
+  title: string;
+  highlight: string;
+  description: string;
+  image: string;
+  imageAlt: string;
+  footer: string;
+}> = {
+  login: {
+    background: 'bg-forest-950',
+    eyebrow: 'Welcome back',
+    title: 'Your files. Your keys.',
+    highlight: 'Your control.',
+    description: 'Sign in to your private document workspace and pick up where you left off.',
+    image: '/illustrations/storyset-secure-login.svg',
+    imageAlt: 'Secure login illustration',
+    footer: 'Encrypted storage · permissioned sharing · audited activity',
+  },
+  register: {
+    background: 'bg-[#203b2e]',
+    eyebrow: 'Create your private workspace',
+    title: 'A better home for',
+    highlight: 'important documents.',
+    description: 'Bring the files that matter into one organized vault, with sharing you control.',
+    image: '/illustrations/storyset-upload.svg',
+    imageAlt: 'Illustration of adding documents to a workspace',
+    footer: 'Start with verified email and secure storage',
+  },
+  'verify-signup': {
+    background: 'bg-[#263f32]',
+    eyebrow: 'Almost there · step 2 of 2',
+    title: 'One quick check.',
+    highlight: 'Then your vault is ready.',
+    description: 'Enter the code we sent to your inbox to confirm this account belongs to you.',
+    image: '/illustrations/storyset-teamwork.svg',
+    imageAlt: 'Illustration of people working together',
+    footer: 'Your one-time code expires automatically',
+  },
+  forgot: {
+    background: 'bg-[#1c352b]',
+    eyebrow: 'Account recovery · step 1 of 2',
+    title: 'A safe path back',
+    highlight: 'starts with your email.',
+    description: 'Request a one-time recovery code. We only confirm account details through your inbox.',
+    image: '/illustrations/storyset-documents.svg',
+    imageAlt: 'Illustration of protected documents',
+    footer: 'Recovery codes are short-lived and single-use',
+  },
+  'verify-reset': {
+    background: 'bg-[#294637]',
+    eyebrow: 'Account recovery · step 2 of 2',
+    title: 'Confirm it’s you.',
+    highlight: 'Then reset with confidence.',
+    description: 'Verify the code in your email to open a short-lived session for choosing a new password.',
+    image: '/illustrations/storyset-data-extraction.svg',
+    imageAlt: 'Illustration of secure data verification',
+    footer: 'Your reset session is protected and expires automatically',
+  },
+};
+
 export function AuthPage({ initialFlow = 'login' }: { initialFlow?: 'login' | 'register' }) {
   const { signIn, startSignUp, verifySignUp } = useAuth();
   const navigate = useNavigate();
@@ -68,6 +130,7 @@ export function AuthPage({ initialFlow = 'login' }: { initialFlow?: 'login' | 'r
     forgot: 'Enter your email and we’ll send a reset code if an account exists.',
     'verify-reset': `Enter the six-digit code sent to ${email} to continue resetting your password.`,
   }[flow];
+  const leftPanel = leftPanelContent[flow];
   return (
     <motion.main
       className="min-h-screen bg-[#f7f8fa] lg:grid lg:grid-cols-[1.05fr_.95fr]"
@@ -75,7 +138,7 @@ export function AuthPage({ initialFlow = 'login' }: { initialFlow?: 'login' | 'r
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3, ease: 'easeOut' }}
     >
-      <section className="relative hidden min-h-screen overflow-hidden bg-forest-950 p-12 text-white lg:flex lg:flex-col lg:justify-between xl:p-16">
+      <section className={`relative hidden min-h-screen overflow-hidden p-12 text-white transition-colors duration-500 lg:flex lg:flex-col lg:justify-between xl:p-16 ${leftPanel.background}`}>
         <div className="absolute -right-36 -top-32 h-[34rem] w-[34rem] rounded-full border border-white/10" />
         <div className="absolute -right-12 -top-8 h-[25rem] w-[25rem] rounded-full border border-white/10" />
         <div className="absolute bottom-[-18rem] left-[-10rem] h-[40rem] w-[40rem] rounded-full bg-[#1f493c]/80 blur-3xl" />
@@ -87,24 +150,26 @@ export function AuthPage({ initialFlow = 'login' }: { initialFlow?: 'login' | 'r
         </div>
         <div className="relative z-10 max-w-xl">
           <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-medium text-[#d9f4b2]">
-            <ShieldCheck size={14} /> Privacy-first document management
+            <ShieldCheck size={14} /> {leftPanel.eyebrow}
           </div>
           <h1 className="text-5xl font-semibold leading-[1.1] tracking-[-.045em] xl:text-6xl">
-            Your files.<br />Your keys.<br /><span className="text-lime-300">Your control.</span>
+            {leftPanel.title}<br />{' '}<span className="text-lime-300">{leftPanel.highlight}</span>
           </h1>
           <p className="mt-6 max-w-md text-base leading-7 text-white/60">
-            Keep sensitive documents protected with access controls, AES-256-GCM encryption at rest, and a tamper-evident audit trail.
+            {leftPanel.description}
           </p>
           <motion.img
-            src="/illustrations/storyset-secure-login.svg"
-            alt="Secure document access illustration"
+            key={leftPanel.image}
+            src={leftPanel.image}
+            alt={leftPanel.imageAlt}
             className="relative z-10 mt-5 h-40 w-full max-w-sm object-contain object-left xl:h-48"
-            animate={{ y: [0, -6, 0] }}
-            transition={{ duration: 5, repeat: Infinity, ease: 'easeInOut' }}
+            initial={{ opacity: 0, x: 8 }}
+            animate={{ opacity: 1, x: 0, y: [0, -6, 0] }}
+            transition={{ duration: 0.4, ease: 'easeOut', y: { duration: 5, repeat: Infinity, ease: 'easeInOut' } }}
           />
           <div className="mt-8 flex items-center gap-2 text-sm text-white/70">
             <ShieldCheck size={16} className="shrink-0 text-lime-300" />
-            <span>Email verification · encrypted storage · audited activity</span>
+            <span>{leftPanel.footer}</span>
           </div>
         </div>
         <div className="relative z-10 flex justify-between text-xs text-white/40">
@@ -114,9 +179,16 @@ export function AuthPage({ initialFlow = 'login' }: { initialFlow?: 'login' | 'r
 
       <section className="flex min-h-screen items-center justify-center px-6 py-12">
         <div className="w-full max-w-[410px]">
-          <div className="mb-10 flex items-center gap-3 lg:hidden">
+          <div className="mb-6 flex items-center gap-3 lg:hidden">
             <div className="grid h-10 w-10 place-items-center rounded-xl bg-lime-300 text-forest-950"><Fingerprint size={22} /></div>
             <span className="text-xl font-semibold tracking-tight text-[#17231d]">SecureVault</span>
+          </div>
+          <div className="mb-7 flex items-center gap-3 rounded-2xl border border-[#dce7d1] bg-[#f1f5ea] px-3 py-2.5 lg:hidden">
+            <img src={leftPanel.image} alt="" className="h-[76px] w-24 shrink-0 object-contain" />
+            <div className="min-w-0">
+              <p className="text-[10px] font-bold uppercase tracking-[.12em] text-[#628442]">{leftPanel.eyebrow}</p>
+              <p className="mt-1 text-xs font-semibold leading-4 text-forest-950">{leftPanel.title} {leftPanel.highlight}</p>
+            </div>
           </div>
           <AnimatePresence mode="wait" initial={false}>
             <motion.div

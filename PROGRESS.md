@@ -14,6 +14,8 @@ SecureVault DMS is a full-stack document management app. The frontend is React, 
 - Added document upload, download, rename, delete, integrity checks, permissions, sharing and revocation.
 - Added audit history, audit-chain verification, administrator functions, rate limits, and idempotent request handling.
 - Built a consistent Forest & Lime UI with responsive pages, Tailwind styling, Framer Motion transitions, and page-specific Storyset illustrations.
+- Gave each login, registration, signup-OTP, recovery-request, and recovery-OTP stage its own left-panel message, color treatment, and illustration while keeping the password-reset screen visually distinct.
+- Adjusted the landing headline for medium-width layouts and improved the minimum responsive viewport.
 - Expanded the public landing page with responsive navigation, feature and security explanations, workflow steps, calls to action, and a full footer.
 - Added smooth in-page scrolling with reduced-motion support.
 - Added fail-fast production configuration checks for development secrets, credentials, SMTP, database password, and HTTPS origins; reverse-proxy trust now defaults to zero hops and is configurable.
@@ -21,6 +23,7 @@ SecureVault DMS is a full-stack document management app. The frontend is React, 
 - Validate the request Origin across authentication endpoints to block cross-origin form submissions and login-CSRF attempts.
 - Added mobile workspace scope navigation and replaced misleading storage/security UI claims with accurate at-rest encryption labels.
 - Moved frontend tests under `frontend/src/test/`, separate from page source.
+- Added full-stack Docker Compose services for the Nginx frontend, non-root Node API, PostgreSQL, and Redis with readiness checks and persistent data volumes.
 - Added root, backend, and frontend setup/documentation guides.
 
 ## Validation status
@@ -29,7 +32,8 @@ SecureVault DMS is a full-stack document management app. The frontend is React, 
 - Frontend TypeScript validation and Vite production build passed.
 - Backend production build and typecheck passed.
 - Backend unit tests passed: 8 suites, 38 tests.
-- Backend auth integration tests could not run because PostgreSQL was unavailable at `127.0.0.1:5432`. Start PostgreSQL and Redis with `docker compose up -d`, then rerun `npm --prefix backend test -- --runTestsByPath tests/integration/auth.test.ts`.
+- Docker Compose built and started all four services; PostgreSQL, Redis, API readiness, and Nginx health checks passed. The frontend and proxied API health endpoints responded successfully.
+- Backend auth integration tests ran against the Compose services: 3 passed; 2 hit the shared per-IP auth rate limit in the Jest suite and returned `429` where the tests expected validation/login responses.
 
 ## Local development
 

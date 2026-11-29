@@ -17,44 +17,63 @@ SecureVault is a document-management application with a React and Tailwind CSS f
 ```text
 backend/     Express API, TypeORM entities and migrations, services, and tests
 frontend/    React, TypeScript, Tailwind CSS, UI pages, and frontend tests
-docker-compose.yml  Local PostgreSQL and Redis services
+docker-compose.yml  Full-stack frontend, API, PostgreSQL, and Redis services
 PROGRESS.md  Project implementation and verification summary
 ```
 
 ## Requirements
 
-- Node.js 20 or newer and npm.
-- Docker with the Compose plugin, or accessible PostgreSQL 16 and Redis 7 services.
+- Docker Engine with the Compose plugin for the containerized stack.
+- Node.js 20 or newer and npm for running the frontend/backend directly.
 
-## Local development
+## Run the full stack with Docker Compose
 
-1. Start the supporting services from the repository root:
+From the repository root, create the local Compose settings and backend secrets:
 
-   ```sh
-   docker compose up -d
-   ```
+```sh
+cp .env.example .env
+cp backend/.env.example backend/.env
+```
 
-2. Configure backend environment variables:
+Fill in `JWT_SECRET`, `MASTER_KEY_BASE64`, administrator details, and working SMTP credentials in `backend/.env`. The root `.env` configures the Compose ports and local database. Then build and start all services:
 
-   ```sh
-   cp backend/.env.example backend/.env
-   ```
+```sh
+docker compose up --build -d
+docker compose ps
+```
 
-   Generate and set a unique `JWT_SECRET`, a random 32-byte base64 `MASTER_KEY_BASE64`, a strong administrator password, and valid SMTP credentials. Production mode also requires an HTTPS `CORS_ORIGIN`. Never commit `backend/.env` or real credentials.
+Open [http://localhost:8080](http://localhost:8080). The frontend container serves the production-built SPA and proxies `/api` and `/socket.io` to the backend. PostgreSQL and Redis are available on loopback ports `5432` and `6379`; the API is only exposed inside the Compose network.
 
-3. Install dependencies and start the API and frontend in separate terminals:
+Useful commands:
 
-   ```sh
-   npm --prefix backend ci
-   npm --prefix backend run dev
-   ```
+```sh
+docker compose logs -f backend
+docker compose down
+```
 
-   ```sh
-   npm --prefix frontend ci
-   npm --prefix frontend run dev
-   ```
+`docker compose down` preserves the named database, Redis, and document-storage volumes. Keep both `.env` files out of version control. The checked-in database password is for local development only; production deployments must configure unique secrets, use an HTTPS `CORS_ORIGIN`, and terminate TLS at a trusted proxy.
 
-   The API listens on port `4000`; Vite serves the frontend on port `5173` and proxies API requests to the backend.
+## Run services locally for development
+
+Start only the supporting data services:
+
+```sh
+docker compose up -d postgres redis
+```
+
+Set the backend `DATABASE_URL` and `REDIS_URL` to their host ports (`localhost:5432` and `localhost:6379`), then run the API and Vite frontend in separate terminals:
+
+```sh
+npm --prefix backend ci
+npm --prefix backend run dev
+```
+
+```sh
+npm --prefix frontend ci
+npm --prefix frontend run dev
+```
+
+The API listens on port `4000`; Vite serves the frontend on port `5173` and proxies API requests to the backend.
 
 ## Validation
 
@@ -64,7 +83,5 @@ npm --prefix backend test
 npm --prefix frontend test
 npm --prefix frontend run build
 ```
-
-Backend integration tests need PostgreSQL and Redis running with the test environment configuration.
 
 See [backend/README.md](./backend/README.md) and [frontend/README.md](./frontend/README.md) for service-specific setup. The current delivery and verification notes are in [PROGRESS.md](./PROGRESS.md).

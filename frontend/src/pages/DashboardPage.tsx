@@ -300,8 +300,8 @@ export function DashboardPage() {
               <p className="mt-1 text-sm text-slate-500">A secure place for everything important.</p>
             </div>
             <motion.img
-              src="/illustrations/storyset-documents.svg"
-              alt=""
+              src="/illustrations/storyset-upload.svg"
+              alt="Upload files into your secure workspace"
               className="hidden h-20 w-24 object-contain md:block"
               animate={{ y: [0, -5, 0] }}
               transition={{ duration: 5, repeat: Infinity, ease: 'easeInOut' }}

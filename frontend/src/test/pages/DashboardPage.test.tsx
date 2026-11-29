@@ -40,6 +40,10 @@ describe('DashboardPage mobile and empty states', () => {
   it('shows a themed illustration and truthful at-rest encryption status for an empty vault', async () => {
     render(<DashboardPage />);
 
+    expect(screen.getByRole('img', { name: 'Upload files into your secure workspace' })).toHaveAttribute(
+      'src',
+      '/illustrations/storyset-upload.svg',
+    );
     expect(await screen.findByText('Your vault is ready')).toBeInTheDocument();
     expect(screen.getByRole('img', { name: /documents organized in your vault/i })).toHaveAttribute(
       'src',
