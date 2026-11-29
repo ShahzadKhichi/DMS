@@ -36,7 +36,7 @@ export class AuthController {
     const input = parseWithSchema(registerSchema, req.body);
     const result = await this.authService.register(input, getRequestContext(req));
     res.status(202).json({
-      message: 'A verification code has been sent to your email address',
+      message: 'A verification email has been queued for delivery.',
       email: result.email,
     });
   });
@@ -56,7 +56,7 @@ export class AuthController {
     const input = parseWithSchema(forgotPasswordSchema, req.body);
     await this.authService.requestPasswordReset(input.email, getRequestContext(req));
     res.status(202).json({
-      message: 'If an account exists for that email, a password reset code has been sent.',
+      message: 'If an account exists for that email, a reset code will be emailed shortly.',
     });
   });
 

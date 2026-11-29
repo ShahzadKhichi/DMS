@@ -1,6 +1,8 @@
 import request from 'supertest';
 import { container } from 'tsyringe';
 import { AuthService } from '../../src/services/AuthService';
+import { QueueService } from '../../src/infrastructure/queue/QueueService';
+import { ServiceUnavailableError } from '../../src/shared/errors';
 import {
   bearer,
   registerUser,
@@ -10,6 +12,23 @@ import {
 } from '../helpers/testApp';
 
 let ctx: TestContext;
+
+async function resolveBefore<T>(
+  value: PromiseLike<T>,
+  timeoutMs: number,
+): Promise<T | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      Promise.resolve(value),
+      new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
 
 beforeAll(async () => {
   ctx = await setupTestContext();
@@ -48,7 +67,7 @@ describe('Auth entity - registration, sessions and lockout', () => {
       .send({ email: 'alice@test.local', password: 'Password12345' });
     expect(loginBeforeVerification.status).toBe(401);
 
-    const sentCode = ctx.email.latestCode('alice@test.local', 'registration');
+    const sentCode = await ctx.email.latestCode('alice@test.local', 'registration');
     const incorrectCode = sentCode === '000000' ? '000001' : '000000';
     const rejected = await agent
       .post('/api/auth/register/verify')
@@ -110,7 +129,7 @@ describe('Auth entity - registration, sessions and lockout', () => {
     expect(unknown.status).toBe(requested.status);
     expect(unknown.body).toEqual(requested.body);
 
-    const code = ctx.email.latestCode('reset@test.local', 'password-reset');
+    const code = await ctx.email.latestCode('reset@test.local', 'password-reset');
     const wrongCode = code === '000000' ? '000001' : '000000';
     const rejected = await request(ctx.app)
       .post('/api/auth/password/verify')
@@ -156,6 +175,49 @@ describe('Auth entity - registration, sessions and lockout', () => {
       .send({ email: 'reset@test.local', password: 'NewPassword123' });
     expect(oldPassword.status).toBe(401);
     expect(newPassword.status).toBe(200);
+  });
+
+  it('accepts registration while the queued email worker is still delivering', async () => {
+    const delivery = ctx.email.holdNextDelivery();
+    const registration = request(ctx.app).post('/api/auth/register').send({
+      email: 'queued@test.local',
+      username: 'queueduser',
+      password: 'Password12345',
+    });
+    void registration.then(undefined, () => undefined);
+    let response: Awaited<typeof registration> | null = null;
+
+    try {
+      const started = await resolveBefore(delivery.started.then(() => true), 5_000);
+      expect(started).toBe(true);
+      response = await resolveBefore(registration, 1_000);
+      expect(response).not.toBeNull();
+      expect(response?.status).toBe(202);
+    } finally {
+      delivery.release();
+    }
+
+    await expect(ctx.email.latestCode('queued@test.local', 'registration')).resolves.toMatch(/^\d{6}$/);
+  });
+
+  it('clears the pending registration challenge when the OTP cannot be queued', async () => {
+    const queue = container.resolve(QueueService);
+    const enqueue = jest
+      .spyOn(queue, 'enqueueOtpEmail')
+      .mockRejectedValue(new ServiceUnavailableError('Email delivery is temporarily unavailable'));
+
+    try {
+      const response = await request(ctx.app).post('/api/auth/register').send({
+        email: 'queuefailure@test.local',
+        username: 'queuefailure',
+        password: 'Password12345',
+      });
+
+      expect(response.status).toBe(503);
+      expect(await ctx.redis.get('auth:registration:queuefailure@test.local')).toBeNull();
+    } finally {
+      enqueue.mockRestore();
+    }
   });
 
   it('rejects duplicate identities and invalid credentials', async () => {

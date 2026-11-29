@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SecureVault DMS — Technical Project Report</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #1b2b21;
+      --muted: #59685d;
+      --green: #284a34;
+      --lime: #dcedc6;
+      --line: #dbe5d8;
+      --paper: #ffffff;
+      --soft: #f4f7f1;
+    }
+
+    * { box-sizing: border-box; }
+    html { background: #e9eee7; }
+    body {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 48px 64px 64px;
+      background: var(--paper);
+      color: var(--ink);
+      font: 15px/1.62 Arial, Helvetica, sans-serif;
+    }
+    h1, h2, h3 { color: var(--green); line-height: 1.2; }
+    h1 { margin: 0 0 16px; font-size: 38px; letter-spacing: -.035em; }
+    h2 { margin: 42px 0 15px; padding-bottom: 8px; border-bottom: 2px solid var(--lime); font-size: 25px; }
+    h3 { margin: 25px 0 8px; font-size: 18px; }
+    p { margin: 9px 0 13px; }
+    a { color: #315d3e; }
+    li { margin: 5px 0; }
+    code {
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: #f0f3ee;
+      color: #243a2a;
+      font-family: "DejaVu Sans Mono", monospace;
+      font-size: .9em;
+    }
+    pre {
+      overflow-wrap: anywhere;
+      white-space: pre-wrap;
+      padding: 16px 18px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--soft);
+      color: #263a2b;
+      font: 12px/1.55 "DejaVu Sans Mono", monospace;
+    }
+    table {
+      width: 100%;
+      margin: 14px 0 22px;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td { padding: 9px 10px; border: 1px solid var(--line); vertical-align: top; text-align: left; }
+    th { background: #edf4e6; color: var(--green); font-weight: 700; }
+    tr:nth-child(even) td { background: #fafbf9; }
+    .cover {
+      min-height: 790px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 26px 0 42px;
+      page-break-after: always;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--green);
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: .04em;
+    }
+    .brand-mark {
+      display: inline-grid;
+      width: 34px;
+      height: 34px;
+      place-items: center;
+      border-radius: 10px;
+      background: var(--lime);
+      font-size: 18px;
+    }
+    .cover-copy { max-width: 700px; }
+    .kicker {
+      margin-bottom: 13px;
+      color: #66824c;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: .15em;
+      text-transform: uppercase;
+    }
+    .subtitle { max-width: 650px; color: var(--muted); font-size: 19px; }
+    .cover-meta { color: var(--muted); font-size: 13px; }
+    .callout {
+      margin: 18px 0;
+      padding: 13px 16px;
+      border-left: 4px solid #86a95e;
+      background: #f4f8ee;
+      color: #334c38;
+    }
+    .small { color: var(--muted); font-size: 12px; }
+    .page-break { page-break-before: always; }
+    .contents li { margin: 3px 0; }
+    .nowrap { white-space: nowrap; }
+    @page { size: A4; margin: 17mm 17mm 18mm; }
+    @media print {
+      html { background: white; }
+      body { max-width: none; margin: 0; padding: 0; font-size: 10.5pt; }
+      h2 { break-after: avoid; }
+      h3 { break-after: avoid; }
+      table, pre, .callout { break-inside: avoid; }
+      thead { display: table-header-group; }
+      tr { break-inside: avoid; }
+      a { color: inherit; text-decoration: none; }
+      .cover { min-height: 255mm; }
+    }
+  </style>
+</head>
+<body>
+  <section class="cover">
+    <div class="brand"><span class="brand-mark">S</span> SECUREVAULT DMS</div>
+    <div class="cover-copy">
+      <p class="kicker">Technical project report</p>
+      <h1>Secure document management, designed around user control</h1>
+      <p class="subtitle">
+        A detailed report of the application requirements, architecture, implementation
+        approaches, security controls, validation, and remaining operational considerations.
+      </p>
+      <div class="callout">
+        This report describes the implementation in the repository as of 29 November 2026.
+        It is an engineering summary, not a penetration-test certificate or a claim of
+        regulatory compliance.
+      </div>
+    </div>
+    <div class="cover-meta">
+      <strong>Project:</strong> SecureVault Document Management System<br>
+      <strong>Stack:</strong> React, TypeScript, Tailwind CSS, Express, TypeORM, PostgreSQL, Redis, BullMQ<br>
+      <strong>Prepared:</strong> 29 November 2026
+    </div>
+  </section>
+
+  <h2>1. Executive summary</h2>
+  <p>
+    SecureVault is a full-stack document management application. Users can create verified
+    accounts, keep encrypted documents in a private workspace, share them with viewer or
+    editor permissions, verify integrity, and review an audit history. Administrative
+    endpoints support user and audit management.
+  </p>
+  <p>
+    The frontend is a responsive React single-page application styled with Tailwind CSS.
+    The backend is a layered TypeScript/Express API using TypeORM and PostgreSQL for
+    relational data and Redis for short-lived authentication state, permission caching,
+    and BullMQ jobs. Uploaded file ciphertext is kept separately from its PostgreSQL
+    metadata. A background BullMQ worker sends registration and recovery OTP messages.
+  </p>
+  <p>
+    The core design goal is to keep the security boundary on the server while making the
+    user flows understandable. Frontend route guards improve navigation but never replace
+    backend authentication, role checks, or resource-level authorization.
+  </p>
+
+  <h2>2. Requirements and implementation choices</h2>
+  <p>
+    The following table maps the project requests to the engineering approach, the problem
+    that approach addresses, and repository evidence.
+  </p>
+  <table>
+    <thead><tr><th>Requirement</th><th>Approach and rationale</th><th>Problem addressed / evidence</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>Organized TypeScript backend and TypeORM</td>
+        <td>Separate config, controllers, domain/services, infrastructure, entities, migrations, middleware, validators, and tests. Controllers validate and translate HTTP; services own business rules; repositories isolate persistence.</td>
+        <td>Reduces coupling and makes authorization, data access, and tests easier to reason about. See <code>backend/src/</code> and the TypeORM migrations.</td>
+      </tr>
+      <tr>
+        <td>Tailwind frontend with distinct authentication screens</td>
+        <td>Use shared authentication-flow layout with a per-step Storyset illustration, copy, and color treatment; use Framer Motion for transitions and reduced-motion-aware animation.</td>
+        <td>Keeps signup, OTP, login, and recovery recognizable without duplicating entire pages. The OTP stage now has six visual slots and supports pasted/autofilled codes.</td>
+      </tr>
+      <tr>
+        <td>OTP signup and password recovery</td>
+        <td>Generate six-digit codes with a short expiry; store only a keyed hash for verification, limit attempts, and separate OTP verification from password reset authorization.</td>
+        <td>Prevents direct account creation or password replacement without mailbox proof. Reset authorization is short-lived, single-use, and held in an HttpOnly cookie.</td>
+      </tr>
+      <tr>
+        <td>Asynchronous OTP mail</td>
+        <td>Enqueue encrypted code payloads in Redis-backed BullMQ; a background worker calls the SMTP service with retries. The HTTP handler waits for queue acceptance, not SMTP delivery.</td>
+        <td>Slow or transient SMTP failures no longer keep registration/recovery requests open. Tests hold the worker in delivery and verify the API responds first.</td>
+      </tr>
+      <tr>
+        <td>Protect routes and requests</td>
+        <td>Use guest/protected/admin frontend guards for navigation plus backend bearer authentication, role middleware, and per-document permission checks.</td>
+        <td>Prevents a UI-only restriction from becoming the security boundary. Unauthenticated protected API calls return 401; role/resource failures are rejected server-side.</td>
+      </tr>
+      <tr>
+        <td>Resolve post-login URL and account-control behavior</td>
+        <td>After login or signup verification, explicitly replace the auth route with <code>/dashboard</code>. The account avatar opens a profile menu; logout is a separate action.</td>
+        <td>Avoids showing dashboard content while the browser remains on the login URL and avoids accidental logout when users open their account menu.</td>
+      </tr>
+      <tr>
+        <td>Containerized full-stack development and hot reload</td>
+        <td>Keep a production-style Compose stack and a development overlay. The overlay mounts source, keeps dependencies in named volumes, runs Vite HMR and <code>tsx watch</code>.</td>
+        <td>Supports repeatable local operation and code iteration without rebuilding on every edit. PostgreSQL, Redis, API, and frontend run as Compose services.</td>
+      </tr>
+      <tr>
+        <td>Separate tests and usable project documentation</td>
+        <td>Keep frontend tests under <code>frontend/src/test/</code>, backend tests under <code>backend/tests/</code>, and provide root/service READMEs and a progress record.</td>
+        <td>Separates tests from production UI source and helps developers reproduce setup and validation.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>3. Architecture</h2>
+  <h3>3.1 Components and responsibilities</h3>
+  <table>
+    <thead><tr><th>Component</th><th>Responsibilities</th></tr></thead>
+    <tbody>
+      <tr><td>React frontend</td><td>Landing/auth/workspace/admin UI, route guards, in-memory access token, refresh coordination, and accessible interactions.</td></tr>
+      <tr><td>Express API</td><td>Input validation, authentication, sessions, rate limits, role and document permission enforcement, audit records, and REST endpoints.</td></tr>
+      <tr><td>PostgreSQL + TypeORM</td><td>Users, document metadata, refresh-token records, permissions/shares, idempotency records, and audit history. Schema changes are applied through migrations.</td></tr>
+      <tr><td>Redis</td><td>OTP challenges and attempt counts, refresh/session support state, short-lived permission cache/version keys, and BullMQ queue storage.</td></tr>
+      <tr><td>BullMQ workers</td><td>Process email, integrity, and scheduled audit-verification jobs asynchronously. The email worker is started by the backend process.</td></tr>
+      <tr><td>Encrypted file storage</td><td>Stores encrypted document blobs on the filesystem volume; PostgreSQL keeps the storage identifier and metadata, not the plaintext file.</td></tr>
+      <tr><td>SMTP provider</td><td>Delivers branded OTP emails using configured <code>MAIL_*</code> environment variables.</td></tr>
+    </tbody>
+  </table>
+
+  <h3>3.2 Request and job flow</h3>
+  <pre>
+Browser (React) -- same-origin /api --> Nginx or Vite proxy --> Express API
+                                             |                 |       |
+                                             |                 |       +--> encrypted file volume
+                                             |                 +----------> PostgreSQL / TypeORM
+                                             |                            Redis state/cache
+                                             |                            BullMQ auth-email queue
+                                             |                                   |
+                                             +------------------------------ API-process worker
+                                                                                  |
+                                                                                 SMTP
+  </pre>
+  <p>
+    The API creates the OTP challenge and queues a job. The queue payload contains the
+    recipient, purpose, and authenticated-encryption envelope for the OTP; the plaintext
+    code is decrypted only by the worker immediately before sending. BullMQ retries
+    transient delivery failures up to three attempts with exponential backoff. Successful
+    and failed job retention is bounded.
+  </p>
+
+  <h2>4. Main user flows</h2>
+  <h3>4.1 Registration and email verification</h3>
+  <ol>
+    <li>The user submits email, username, and password. The API validates the request and checks for duplicate identities.</li>
+    <li>The password is hashed using bcrypt. A cryptographically random six-digit OTP is created with a ten-minute challenge lifetime and a maximum of five verification attempts.</li>
+    <li>Redis stores the pending registration data and an HMAC-SHA-256 OTP hash. The code is encrypted with AES-256-GCM using the configured master key before being placed in a BullMQ job.</li>
+    <li>The API returns after Redis accepts the job. A background worker creates a branded HTML and plain-text message and sends it through SMTP.</li>
+    <li>The user submits the code. The backend compares its keyed hash in constant time, checks expiry and attempt policy, creates the user, and issues a short-lived access token plus an HttpOnly refresh cookie.</li>
+  </ol>
+
+  <h3>4.2 Login, session refresh, and sign-out</h3>
+  <ul>
+    <li>On successful login, the frontend immediately replaces the auth URL with <code>/dashboard</code>; the route guards also redirect already-authenticated users away from login/signup.</li>
+    <li>The short-lived bearer access token is kept in application memory, not persisted in browser local storage. A refresh cookie is HttpOnly, SameSite=Strict, and Secure in production.</li>
+    <li>Protected API calls attach the bearer token. A 401 can trigger one shared refresh request and one protected-request retry, including file downloads.</li>
+    <li>The account avatar opens the account menu. Sign-out is explicit; local auth state clears after the server confirms logout, or after a rejected refresh indicates an expired session.</li>
+  </ul>
+
+  <h3>4.3 Password recovery</h3>
+  <ol>
+    <li>The frontend requests a reset code. The API returns a generic response whether or not an active account exists, reducing account enumeration.</li>
+    <li>For an eligible account, the backend creates the same short-lived OTP challenge and queues the encrypted email job.</li>
+    <li>After OTP verification, the server grants reset permission using a short-lived, single-use HttpOnly cookie. The raw reset token is not exposed to frontend JavaScript.</li>
+    <li>The user chooses a new password. The server consumes the reset session and hashes the new password.</li>
+  </ol>
+
+  <h3>4.4 Document upload, sharing, and integrity</h3>
+  <ol>
+    <li>The API checks authentication, upload size/type, filename, and permission context.</li>
+    <li>It calculates a SHA-256 digest, generates a per-document data-encryption key, encrypts the file using AES-256-GCM, then wraps the data key with the configured master key.</li>
+    <li>The owner signs a canonical document manifest with Ed25519. Encrypted file bytes are saved separately from PostgreSQL metadata.</li>
+    <li>On verification/download, the integrity service authenticates/decrypts, recalculates the plaintext digest, and validates the owner's signature. Violations update status, create an audit event, and notify relevant users/admins.</li>
+    <li>Owners can grant viewer/editor access. The backend evaluates effective permission per operation; Redis caches decisions briefly and a document-version key invalidates stale decisions when access changes.</li>
+  </ol>
+
+  <h2>5. Security decisions and rationale</h2>
+  <table>
+    <thead><tr><th>Control</th><th>Why this approach</th><th>Threat/problem reduced</th></tr></thead>
+    <tbody>
+      <tr><td>HMAC-hashed OTPs, constant-time comparison, TTL, attempt cap</td><td>OTP values are low entropy and should not be stored as plain values; short validity and bounded guesses limit exposure.</td><td>Redis read disclosure, brute-force verification attempts, and replay after expiry.</td></tr>
+      <tr><td>Encrypted BullMQ OTP payload</td><td>Redis must carry job data for background processing; encrypt the code with the master key while it is queued.</td><td>Plain OTP exposure through Redis inspection, job dumps, or retained queue records.</td></tr>
+      <tr><td>HttpOnly refresh/reset cookies</td><td>Keep long-lived or reset-authorizing secrets out of JavaScript and scope cookies to the required paths.</td><td>Token theft through browser script access and accidental token exposure in client state.</td></tr>
+      <tr><td>Memory-only access token and shared refresh</td><td>Use short-lived access credentials and coordinate concurrent refresh calls to avoid token-rotation races.</td><td>Persistent bearer-token theft and refresh-cookie rotation conflicts.</td></tr>
+      <tr><td>Backend authorization in addition to frontend route guards</td><td>Client route checks are user experience, not a trust boundary. API middleware/services check token, role, owner, and share permission.</td><td>Direct API requests or modified frontend code bypassing UI restrictions.</td></tr>
+      <tr><td>Origin validation and SameSite cookies</td><td>Validate browser request origins on auth endpoints while retaining same-origin cookie behavior.</td><td>Cross-origin login-CSRF and unwanted credentialed form submissions.</td></tr>
+      <tr><td>Rate limits and account lockout</td><td>Bound authentication request volume and repeated failed login attempts.</td><td>Automated guessing and noisy abuse of auth endpoints.</td></tr>
+      <tr><td>Document encryption plus hash and digital signature</td><td>Use per-file keys for data, master-key wrapping for key management, a digest for content comparison, and owner signatures for manifest authenticity.</td><td>Plaintext at-rest exposure, silent content changes, and metadata tampering.</td></tr>
+      <tr><td>Audit hash chain and metadata sanitization</td><td>Link records cryptographically and redact sensitive fields before persisting audit metadata.</td><td>Undetected audit edits and accidental logging of secrets/content.</td></tr>
+      <tr><td>Server-side filename validation and storage-path checks</td><td>Allow a restricted encrypted filename pattern and use fixed storage roots.</td><td>Path traversal and unsafe user-controlled filesystem paths.</td></tr>
+      <tr><td>Non-root API container and private service networking</td><td>Run the Node API as an unprivileged user and expose it to the frontend only through the Compose network.</td><td>Reduces container privilege and accidental direct API exposure.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>6. Frontend and accessibility approach</h2>
+  <ul>
+    <li><strong>Tailwind CSS:</strong> utility-based responsive styling keeps components consistent without a separate bespoke stylesheet for each page.</li>
+    <li><strong>Framer Motion:</strong> provides small page/illustration transitions; reduced-motion preferences are respected by the application motion configuration.</li>
+    <li><strong>Storyset illustrations:</strong> distinct art supports login, signup, each OTP step, recovery, dashboard empty state, and attribution. Auth-panel images scale up on desktop and mobile.</li>
+    <li><strong>OTP interaction:</strong> a single accessible text input drives six visual slots. This keeps paste, keyboard editing, mobile numeric keyboards, and <code>one-time-code</code> autofill reliable while presenting the segmented style.</li>
+    <li><strong>Navigation:</strong> responsive landing navigation, FAQ disclosures, smooth anchor scrolling, and route guards provide a clear path through public and protected screens.</li>
+    <li><strong>Account control:</strong> the avatar is a menu trigger rather than a logout button; an explicit sign-out choice prevents accidental session termination.</li>
+  </ul>
+
+  <h2>7. Testing and verification</h2>
+  <table>
+    <thead><tr><th>Layer</th><th>Coverage</th><th>Result</th></tr></thead>
+    <tbody>
+      <tr><td>Frontend unit/component tests</td><td>Route guards, login-to-dashboard behavior, explicit account-menu sign-out, OTP paste/segmentation, recovery transitions, API refresh, dashboard and landing behavior.</td><td>10 test files, 25 tests passed.</td></tr>
+      <tr><td>Backend tests</td><td>Auth, authorization, document/share flows, audit/security controls, encrypted job payload, email template, and OTP queue behavior.</td><td>17 suites, 61 tests passed.</td></tr>
+      <tr><td>Async-delivery integration</td><td>Test worker blocks inside email sending while registration responds; queue failure returns service-unavailable for registration and removes the unusable challenge.</td><td>Passed against test Redis/PostgreSQL services.</td></tr>
+      <tr><td>Static/build checks</td><td>Backend TypeScript typecheck and compilation; frontend TypeScript validation and Vite production build.</td><td>Passed.</td></tr>
+      <tr><td>Compose/runtime</td><td>Production-style and development Compose configurations; healthy frontend, API, PostgreSQL and Redis; API readiness through the frontend proxy.</td><td>Validated; development stack reports ready.</td></tr>
+    </tbody>
+  </table>
+  <p class="small">
+    The backend Jest command exits successfully but prints an open-handle warning after test
+    completion. Integration tests use a test email transport; live SMTP delivery has not
+    been verified as part of this validation.
+  </p>
+
+  <h2>8. Running and maintaining the project</h2>
+  <h3>Production-style Compose</h3>
+  <pre>docker compose up --build -d
+docker compose ps
+curl -fsS http://localhost:8080/api/health/ready</pre>
+  <h3>Containerized hot reload</h3>
+  <pre>docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build -d
+docker compose -f docker-compose.yml -f docker-compose.dev.yml logs -f frontend backend</pre>
+  <h3>Automated validation</h3>
+  <pre>npm --prefix backend run typecheck
+npm --prefix backend test
+npm --prefix backend run build
+npm --prefix frontend test
+npm --prefix frontend run build</pre>
+  <p>
+    Use unique production JWT/master/database/admin credentials, a real SMTP provider,
+    HTTPS, and an accurately configured proxy trust count. Do not commit environment files
+    or SMTP credentials. Service-specific setup is documented in
+    <code>backend/README.md</code> and <code>frontend/README.md</code>.
+  </p>
+
+  <h2>9. Known limitations and recommended follow-up</h2>
+  <ol>
+    <li><strong>SMTP acceptance is asynchronous:</strong> HTTP success means the queue accepted the message, not that the mailbox received it. Configure live SMTP, monitor worker failures/backlog, and consider a delivery-status/admin view.</li>
+    <li><strong>Worker scaling:</strong> The auth-email BullMQ worker currently runs in the backend process. A separate worker service would make API and mail capacity independently scalable.</li>
+    <li><strong>Dependency advisories:</strong> Earlier install/build output reported npm advisories (7 backend and 8 frontend, including critical findings). Dependency remediation was not part of this project-flow change; review each advisory and upgrade/test deliberately.</li>
+    <li><strong>Jest open handle:</strong> Tests pass and exit zero, but Jest warns about an open handle after completion. Identify and close the remaining test resource to eliminate the warning.</li>
+    <li><strong>Operations:</strong> Add production backups for PostgreSQL, Redis persistence, and encrypted file volumes; monitor queue latency, SMTP failures, disk usage, and integrity alerts.</li>
+    <li><strong>Security assurance:</strong> The listed controls are implementation measures, not proof of security. A formal threat model, independent review, dependency audit, and deployment-specific testing remain appropriate before production use.</li>
+  </ol>
+
+  <h2>10. Repository guide</h2>
+  <ul class="contents">
+    <li><code>README.md</code> — project overview, setup, Compose workflows.</li>
+    <li><code>backend/README.md</code> — API setup, configuration, security boundary, endpoints, and tests.</li>
+    <li><code>frontend/README.md</code> — UI pages, routes, development, and frontend tests.</li>
+
+  </ul>
+  <p class="small">Prepared from the project source and test results on 29 November 2026. PDF generated locally; no source code or credentials were uploaded to an external document service.</p>
+</body>
+</html>

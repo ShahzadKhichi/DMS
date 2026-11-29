@@ -3,8 +3,9 @@ import { injectable } from 'tsyringe';
 import { env } from '../../config';
 import { logger } from '../../config/logger';
 import { ServiceUnavailableError } from '../../shared/errors';
+import { createOtpEmailContent, type EmailPurpose } from './otpEmailTemplate';
 
-export type EmailPurpose = 'registration' | 'password-reset';
+export type { EmailPurpose } from './otpEmailTemplate';
 
 export interface IEmailService {
   sendOtp(to: string, code: string, purpose: EmailPurpose): Promise<void>;
@@ -21,6 +22,9 @@ export class SmtpEmailService implements IEmailService {
           port: env.MAIL_PORT,
           secure: env.MAIL_PORT === 465,
           auth: { user: env.MAIL_USER, pass: env.MAIL_PASS },
+          connectionTimeout: 10_000,
+          greetingTimeout: 10_000,
+          socketTimeout: 30_000,
         })
       : null;
   }
@@ -30,17 +34,15 @@ export class SmtpEmailService implements IEmailService {
       throw new ServiceUnavailableError('Email delivery is not configured');
     }
 
-    const registration = purpose === 'registration';
-    const subject = registration ? 'Verify your SecureVault email' : 'Reset your SecureVault password';
-    const action = registration ? 'verify your email address' : 'reset your password';
-    const text = `Use ${code} to ${action}. This code expires in 10 minutes. If you did not request this, you can ignore this email.`;
+    const content = createOtpEmailContent(code, purpose);
 
     try {
       await this.transporter.sendMail({
         from: env.MAIL_FROM ?? env.MAIL_USER,
         to,
-        subject,
-        text,
+        subject: content.subject,
+        text: content.text,
+        html: content.html,
       });
     } catch (error) {
       logger.error({ err: error, purpose }, 'SMTP delivery failed');

@@ -28,3 +28,9 @@ coverage/
 junit.xml
 test-results/
 playwright-report/
+
+# some extra
+VIVA_README.md
+PROGRESS.md
+
+CS3002___Information_Security.pdf

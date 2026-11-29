@@ -46,8 +46,13 @@ describe('AuthPage verification and recovery flows', () => {
     expect(auth.startSignUp).toHaveBeenCalledWith('new@example.com', 'newuser', 'Password12345');
     expect(auth.verifySignUp).not.toHaveBeenCalled();
 
-    await screen.findByLabelText(/verification code/i);
-    fireEvent.change(screen.getByLabelText(/verification code/i), { target: { value: '123456' } });
+    const verificationCode = await screen.findByLabelText(/verification code/i);
+    expect(screen.getAllByTestId('otp-digit-slot')).toHaveLength(6);
+    fireEvent.paste(verificationCode, {
+      clipboardData: { getData: () => '12a34 56789' },
+    });
+    expect(verificationCode).toHaveValue('123456');
+    expect(screen.getAllByTestId('otp-digit-slot').map((slot) => slot.textContent).join('')).toBe('123456');
     fireEvent.click(screen.getByRole('button', { name: /verify email/i }));
     await waitFor(() => expect(auth.verifySignUp).toHaveBeenCalledWith('new@example.com', '123456'));
   });
@@ -111,6 +116,7 @@ describe('AuthPage verification and recovery flows', () => {
     expect(api.requestPasswordReset).toHaveBeenCalledWith('user@example.com');
 
     await screen.findByLabelText(/verification code/i);
+    expect(screen.getAllByTestId('otp-digit-slot')).toHaveLength(6);
     expect(screen.getByRole('img', { name: 'Illustration of secure data verification' })).toHaveAttribute(
       'src',
       '/illustrations/storyset-data-extraction.svg',

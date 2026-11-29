@@ -94,12 +94,14 @@ export function AuthPage({ initialFlow = 'login' }: { initialFlow?: 'login' | 'r
     try {
       if (flow === 'login') {
         await signIn(email, password);
+        navigate('/dashboard', { replace: true });
       } else if (flow === 'register') {
         await startSignUp(email, username, password);
         setInfo('Check your email for a six-digit verification code.');
         setFlow('verify-signup');
       } else if (flow === 'verify-signup') {
         await verifySignUp(email, code);
+        navigate('/dashboard', { replace: true });
       } else if (flow === 'forgot') {
         const result = await api.requestPasswordReset(email);
         setInfo(result.message);
@@ -162,7 +164,7 @@ export function AuthPage({ initialFlow = 'login' }: { initialFlow?: 'login' | 'r
             key={leftPanel.image}
             src={leftPanel.image}
             alt={leftPanel.imageAlt}
-            className="relative z-10 mt-5 h-40 w-full max-w-sm object-contain object-left xl:h-48"
+            className="relative z-10 mt-4 h-56 w-full max-w-lg object-contain object-left xl:h-64"
             initial={{ opacity: 0, x: 8 }}
             animate={{ opacity: 1, x: 0, y: [0, -6, 0] }}
             transition={{ duration: 0.4, ease: 'easeOut', y: { duration: 5, repeat: Infinity, ease: 'easeInOut' } }}
@@ -184,7 +186,7 @@ export function AuthPage({ initialFlow = 'login' }: { initialFlow?: 'login' | 'r
             <span className="text-xl font-semibold tracking-tight text-[#17231d]">SecureVault</span>
           </div>
           <div className="mb-7 flex items-center gap-3 rounded-2xl border border-[#dce7d1] bg-[#f1f5ea] px-3 py-2.5 lg:hidden">
-            <img src={leftPanel.image} alt="" className="h-[76px] w-24 shrink-0 object-contain" />
+            <img src={leftPanel.image} alt="" className="h-24 w-32 shrink-0 object-contain" />
             <div className="min-w-0">
               <p className="text-[10px] font-bold uppercase tracking-[.12em] text-[#628442]">{leftPanel.eyebrow}</p>
               <p className="mt-1 text-xs font-semibold leading-4 text-forest-950">{leftPanel.title} {leftPanel.highlight}</p>
@@ -220,7 +222,44 @@ export function AuthPage({ initialFlow = 'login' }: { initialFlow?: 'login' | 'r
                 {(flow === 'verify-signup' || flow === 'verify-reset') && (
                   <label className="block text-sm font-medium text-slate-700">
                     Verification code
-                    <input required inputMode="numeric" autoComplete="one-time-code" maxLength={6} pattern="[0-9]{6}" value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))} className="input-field mt-2 tracking-[.25em]" placeholder="6-digit code" />
+                    <span className="group relative mt-2 block rounded-xl focus-within:ring-4 focus-within:ring-[#8ab55b]/15">
+                      <span aria-hidden="true" className="pointer-events-none grid grid-cols-6 gap-2">
+                        {Array.from({ length: 6 }, (_, index) => (
+                          <span
+                            key={index}
+                            data-testid="otp-digit-slot"
+                            className="grid h-12 min-w-0 place-items-center rounded-xl border border-[#dfe8d5] bg-white text-xl font-semibold text-slate-800 shadow-sm transition group-focus-within:border-[#7caa4e]"
+                          >
+                            {code[index] ?? ''}
+                          </span>
+                        ))}
+                      </span>
+                      <input
+                        id="verification-code"
+                        required
+                        type="text"
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        autoCapitalize="off"
+                        spellCheck={false}
+                        autoFocus
+                        maxLength={6}
+                        pattern="[0-9]{6}"
+                        value={code}
+                        onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
+                        onPaste={(event) => {
+                          const pastedCode = event.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6);
+                          if (!pastedCode) return;
+                          event.preventDefault();
+                          setCode(pastedCode);
+                        }}
+                        className="absolute inset-0 z-10 h-full w-full cursor-text opacity-0"
+                        aria-describedby="verification-code-help"
+                      />
+                    </span>
+                    <span id="verification-code-help" className="sr-only">
+                      Enter or paste the six-digit code from your email.
+                    </span>
                   </label>
                 )}
                 {(flow === 'login' || flow === 'register') && (

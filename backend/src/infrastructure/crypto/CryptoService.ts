@@ -17,6 +17,12 @@ export interface EncryptedPayload {
   tag: string;
 }
 
+export interface SealedSecret {
+  ciphertext: string;
+  iv: string;
+  tag: string;
+}
+
 export interface WrappedKey {
   wrapped: string;
   iv: string;
@@ -61,6 +67,23 @@ export class CryptoService {
     const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(payload.iv, 'base64'));
     decipher.setAuthTag(Buffer.from(payload.tag, 'base64'));
     return Buffer.concat([decipher.update(payload.ciphertext), decipher.final()]);
+  }
+
+  sealSecret(value: string): SealedSecret {
+    const encrypted = this.encrypt(Buffer.from(value, 'utf8'), this.kek);
+    return {
+      ciphertext: encrypted.ciphertext.toString('base64'),
+      iv: encrypted.iv,
+      tag: encrypted.tag,
+    };
+  }
+
+  openSecret(secret: SealedSecret): string {
+    return this.decrypt({
+      ciphertext: Buffer.from(secret.ciphertext, 'base64'),
+      iv: secret.iv,
+      tag: secret.tag,
+    }, this.kek).toString('utf8');
   }
 
   /** Envelope encryption: wraps a per-document DEK with the master KEK. */

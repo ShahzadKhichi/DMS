@@ -69,7 +69,7 @@ export function ResetPasswordPage() {
           <motion.img
             src="/illustrations/storyset-server.svg"
             alt="Secure password recovery illustration"
-            className="mt-4 h-56 w-full max-w-lg object-contain xl:h-64"
+            className="mt-4 h-64 w-full max-w-lg object-contain xl:h-72"
             animate={{ y: [0, -6, 0] }}
             transition={{ duration: 5.2, repeat: Infinity, ease: 'easeInOut' }}
           />
@@ -99,7 +99,7 @@ export function ResetPasswordPage() {
             <Link to="/login" className="text-sm font-semibold text-[#456432] hover:text-forest-900">Sign in</Link>
           </div>
           <div className="mb-6 flex items-center gap-3 rounded-2xl border border-[#dce7d1] bg-[#f1f5ea] px-3 py-2.5 lg:hidden">
-            <img src="/illustrations/storyset-server.svg" alt="" className="h-[76px] w-24 shrink-0 object-contain" />
+            <img src="/illustrations/storyset-server.svg" alt="" className="h-24 w-32 shrink-0 object-contain" />
             <div>
               <p className="text-[10px] font-bold uppercase tracking-[.12em] text-[#628442]">Account recovery</p>
               <p className="mt-1 text-xs font-semibold leading-4 text-forest-950">A fresh start, with your security intact.</p>

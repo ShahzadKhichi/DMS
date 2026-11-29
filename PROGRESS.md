@@ -26,18 +26,23 @@ SecureVault DMS is a full-stack document management app. The frontend is React, 
 - Moved frontend tests under `frontend/src/test/`, separate from page source.
 - Added full-stack Docker Compose services for the Nginx frontend, non-root Node API, PostgreSQL, and Redis with readiness checks and persistent data volumes.
 - Added a Compose development overlay with frontend/backend source bind mounts, isolated dependency volumes, Vite HMR, and `tsx watch`.
-- Added explicit authenticated and admin-only frontend routes; authenticated users now leave login/signup URLs for `/dashboard`, while guest access to private routes redirects to sign in.
+- Added explicit authenticated and admin-only frontend routes; successful sign-in and signup verification replace the auth URL with `/dashboard`, while guest access to private routes redirects to sign in.
 - Changed the account avatar into a keyboard-accessible profile menu with explicit sign-out actions and error feedback.
 - Centralized authenticated fetch/retry handling so protected downloads also refresh expired tokens; rejected refresh sessions clear the frontend user state.
 - Added backend integration assertions for unauthenticated document/admin requests and kept admin/document authorization enforced server-side.
+- Enlarged the authentication and password-recovery illustrations on desktop and mobile, and changed both OTP stages to a six-slot input that supports paste, numeric keyboards, and one-time-code autofill.
+- Moved registration and password-reset OTP email delivery out of request handlers and onto a Redis-backed BullMQ queue. The background worker retries SMTP failures; queue payloads encrypt OTPs with the configured master key.
+- Added a branded responsive HTML OTP email with a plain-text alternative, expiration and anti-phishing guidance, and focused tests for templates, encrypted payloads, and non-blocking delivery.
+- Added a frontend auth integration test confirming a successful sign-in replaces `/login` with `/dashboard`; the dashboard profile control opens its menu and signs out only from the explicit action.
 - Added root, backend, and frontend setup/documentation guides.
 
 ## Validation status
 
-- Frontend tests passed: 9 test files, 24 tests. All tests are under `frontend/src/test/`.
+- Frontend tests passed: 10 test files, 25 tests. All tests are under `frontend/src/test/`.
 - Frontend TypeScript validation and Vite production build passed.
 - Backend production build and typecheck passed.
-- Backend tests passed: 15 suites, 56 unit/integration/security tests. Authorization checks include anonymous `401` for document/admin APIs and non-admin `403` for admin APIs.
+- Backend tests passed: 17 suites, 61 unit/integration/security tests. Integration verifies that registration returns while the email worker is blocked in delivery and that queue failure removes the pending registration challenge.
+- The backend test command exits successfully but Jest reports an open-handle warning after completion.
 - The authentication rate limit remains 30 attempts per 15 minutes outside tests; the Jest environment uses a higher per-IP limit to keep multi-flow integration tests isolated from one another.
 - Production and development Compose configurations validate. The development stack is running with all four services healthy; API readiness works through Vite, source bind mounts are present, and a live browser check confirmed frontend HMR. The backend runs `tsx watch` against its bind-mounted source.
 - Browser flow checks confirmed sign-in lands at `/dashboard`, the account control opens without signing out, explicit sign-out returns to `/login`, and mobile FAQ navigation/scrolling works without horizontal overflow.

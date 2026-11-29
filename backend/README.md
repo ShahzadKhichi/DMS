@@ -7,6 +7,7 @@ The backend is a TypeScript REST API built with Express, TypeORM, PostgreSQL, an
 - Node.js 20 or newer and npm.
 - PostgreSQL 16 and Redis 7.
 - SMTP credentials to deliver registration and password-recovery OTPs.
+- Redis and BullMQ for background delivery of OTP emails with retries; API requests enqueue mail instead of waiting for SMTP.
 
 For host-based backend development, start PostgreSQL and Redis from the repository root with `docker compose up -d postgres redis`.
 
@@ -47,7 +48,7 @@ Important values:
 | `PORT` | API listen port; defaults to `4000`. |
 | `TRUST_PROXY_HOPS` | Number of trusted reverse-proxy hops. Defaults to `0`; set this only to the actual proxy count when the API is reachable exclusively through those proxies. |
 | `DATABASE_URL` | PostgreSQL connection string. |
-| `REDIS_URL` | Redis connection string, used for OTP challenges and session state. |
+| `REDIS_URL` | Redis connection string, used for OTP challenges, session state, and BullMQ email jobs. |
 | `JWT_SECRET` | Secret used for access tokens and OTP hashing; use a unique value of at least 32 characters. |
 | `MASTER_KEY_BASE64` | Base64-encoded 32-byte key-encryption key. |
 | `STORAGE_DIR` | Local encrypted document storage location. |
@@ -78,13 +79,15 @@ When deploying behind a reverse proxy, set `TRUST_PROXY_HOPS` to the exact numbe
 
 ## API workflows
 
-- `POST /api/auth/register` starts registration and emails an OTP.
+- `POST /api/auth/register` starts registration and queues an OTP email for the background BullMQ worker.
 - `POST /api/auth/register/verify` verifies the OTP and creates a session.
-- `POST /api/auth/password/forgot` requests a password-recovery OTP without disclosing whether the email is registered.
+- `POST /api/auth/password/forgot` queues a password-recovery OTP without disclosing whether the email is registered.
 - `POST /api/auth/password/verify` validates the OTP and sets a short-lived reset cookie.
 - `POST /api/auth/password/reset` consumes that cookie and sets the new password.
 
 The reset token is single-use, short-lived, independent from the OTP, and delivered only through an HttpOnly, SameSite=Strict cookie. Redis stores its hash; the raw token is not returned in JSON or exposed to frontend JavaScript.
+
+OTP messages are delivered by the asynchronous `auth-email` BullMQ worker. Jobs retry transient SMTP failures and store the OTP encrypted with the configured master key. Emails include branded HTML and plain-text alternatives; SMTP delivery never runs inside the registration or password-reset HTTP request.
 
 Authentication endpoints check the browser `Origin` against `CORS_ORIGIN`, blocking cross-origin form submissions and login-CSRF attempts that could otherwise exploit same-site cookies from a sibling subdomain. Non-browser clients without an `Origin` header may still use the API.
 

@@ -5,30 +5,55 @@ import type { Pool } from 'pg';
 import type { DataSource } from 'typeorm';
 import request from 'supertest';
 import { container } from 'tsyringe';
+import { Worker, type ConnectionOptions } from 'bullmq';
 import { AuthService } from '../../src/services/AuthService';
 import { createApp } from '../../src/app';
 import '../../src/container';
 import { env } from '../../src/config';
+import { CryptoService } from '../../src/infrastructure/crypto/CryptoService';
 import { RedisService } from '../../src/infrastructure/cache/RedisService';
 import type { EmailPurpose, IEmailService } from '../../src/infrastructure/email/EmailService';
-import { QueueService } from '../../src/infrastructure/queue/QueueService';
+import { AUTH_EMAIL_QUEUE, QueueService, type OtpEmailJobData } from '../../src/infrastructure/queue/QueueService';
+import { processOtpEmailJob } from '../../src/infrastructure/queue/workers';
 import { runMigrations } from '../../src/migrations/runner';
 
 export class TestEmailService implements IEmailService {
   private readonly messages: Array<{ to: string; code: string; purpose: EmailPurpose }> = [];
+  private deliveryGate: { started(): void; released: Promise<void> } | null = null;
 
   async sendOtp(to: string, code: string, purpose: EmailPurpose): Promise<void> {
+    if (this.deliveryGate) {
+      const gate = this.deliveryGate;
+      this.deliveryGate = null;
+      gate.started();
+      await gate.released;
+    }
     this.messages.push({ to, code, purpose });
   }
 
-  latestCode(to: string, purpose: EmailPurpose): string {
-    const message = [...this.messages]
-      .reverse()
-      .find((item) => item.to === to && item.purpose === purpose);
-    if (!message) {
-      throw new Error(`No ${purpose} OTP was sent to ${to}`);
+  async latestCode(to: string, purpose: EmailPurpose): Promise<string> {
+    const deadline = Date.now() + 5_000;
+    while (Date.now() < deadline) {
+      const message = [...this.messages]
+        .reverse()
+        .find((item) => item.to === to && item.purpose === purpose);
+      if (message) return message.code;
+      await new Promise((resolve) => setTimeout(resolve, 10));
     }
-    return message.code;
+    throw new Error(`No ${purpose} OTP was sent to ${to}`);
+  }
+
+  holdNextDelivery(): { started: Promise<void>; release(): void } {
+    let markStarted!: () => void;
+    let release!: () => void;
+    const started = new Promise<void>((resolve) => {
+      markStarted = resolve;
+    });
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    this.deliveryGate = { started: markStarted, released };
+    return { started, release };
   }
 
   clear(): void {
@@ -72,12 +97,21 @@ export async function setupTestContext(): Promise<TestContext> {
   await resetState();
   await container.resolve(AuthService).ensureAdmin();
   const redis = container.resolve(RedisService);
+  const crypto = container.resolve(CryptoService);
+  const connection = container.resolve<ConnectionOptions>('RedisConnection');
+  const emailWorker = new Worker<OtpEmailJobData>(
+    AUTH_EMAIL_QUEUE,
+    (job) => processOtpEmailJob(job, testEmail!, crypto),
+    { connection },
+  );
+  await emailWorker.waitUntilReady();
   return {
     app: createApp(),
     pool,
     redis,
     email: testEmail,
     close: async () => {
+      await emailWorker.close();
       await Promise.all([
         pool.end(),
         dataSource.isInitialized ? dataSource.destroy() : Promise.resolve(),
@@ -110,7 +144,7 @@ export async function registerUser(
   }
   const verification = await request(app)
     .post('/api/auth/register/verify')
-    .send({ email, code: testEmail!.latestCode(email, 'registration') });
+    .send({ email, code: await testEmail!.latestCode(email, 'registration') });
   if (verification.status !== 201) {
     throw new Error(`Registration verification failed (${verification.status}): ${JSON.stringify(verification.body)}`);
   }

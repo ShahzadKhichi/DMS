@@ -9,9 +9,9 @@ import type {
 } from '../domain/repositories';
 import type { AuthUser, RequestContext } from '../types';
 import { CryptoService } from '../infrastructure/crypto/CryptoService';
-import { type IEmailService } from '../infrastructure/email/EmailService';
 import { PasswordService } from '../infrastructure/crypto/PasswordService';
 import { RedisService } from '../infrastructure/cache/RedisService';
+import { QueueService } from '../infrastructure/queue/QueueService';
 import { TokenService } from '../infrastructure/security/TokenService';
 import { logger } from '../config/logger';
 import {
@@ -84,7 +84,7 @@ export class AuthService {
     @inject(CryptoService) private readonly crypto: CryptoService,
     @inject(RedisService) private readonly redis: RedisService,
     @inject(AuditService) private readonly audit: AuditService,
-    @inject('IEmailService') private readonly email: IEmailService,
+    @inject(QueueService) private readonly queue: QueueService,
   ) {}
 
   private async issueTokens(user: User, context: RequestContext): Promise<AuthResult> {
@@ -191,13 +191,13 @@ export class AuthService {
     }), OTP_TTL_SECONDS);
 
     try {
-      await this.email.sendOtp(email, code, 'registration');
+      await this.queue.enqueueOtpEmail(email, code, 'registration');
     } catch (error) {
       await this.redis.del(key);
       throw error;
     }
 
-    await this.audit.record('auth.registration_otp_sent', {
+    await this.audit.record('auth.registration_otp_queued', {
       actorEmail: email,
       metadata: { expiresInSeconds: OTP_TTL_SECONDS },
       ip: context.ip ?? null,
@@ -276,17 +276,17 @@ export class AuthService {
     }), OTP_TTL_SECONDS);
 
     try {
-      await this.email.sendOtp(email, code, 'password-reset');
+      await this.queue.enqueueOtpEmail(email, code, 'password-reset');
     } catch (error) {
       await this.redis.del(key);
       if (error instanceof ServiceUnavailableError) {
-        logger.error({ err: error }, 'Password reset email could not be delivered');
+        logger.error({ err: error }, 'Password reset email could not be queued');
         return;
       }
       throw error;
     }
 
-    await this.audit.record('auth.password_reset_otp_sent', {
+    await this.audit.record('auth.password_reset_otp_queued', {
       actorId: user.id,
       actorEmail: user.email,
       targetType: 'user',

@@ -6,6 +6,7 @@ SecureVault is a document-management application with a React and Tailwind CSS f
 
 - Email OTP verification during account registration.
 - Email OTP password recovery with a separate OTP verification and new-password step.
+- OTP emails queued asynchronously through Redis and BullMQ with branded HTML and plain-text templates.
 - Authenticated document upload, download, rename, delete, and integrity verification.
 - Viewer/editor sharing with revocation.
 - Audit history for document activity and administrative audit-chain verification.
@@ -103,3 +104,8 @@ npm --prefix frontend run build
 ```
 
 See [backend/README.md](./backend/README.md) and [frontend/README.md](./frontend/README.md) for service-specific setup. The current delivery and verification notes are in [PROGRESS.md](./PROGRESS.md).
+
+## Project documentation
+
+- [Detailed project report](./PROJECT_REPORT.html) — requirements, architecture, design rationale, security approach, flows, testing, and known limitations.
+- [Viva preparation guide](./VIVA_README.md) — presentation script, demo flow, key decisions, and likely questions with answers.
