@@ -16,13 +16,14 @@ import { getRequestContext } from '../types/requestContext';
 import { parseWithSchema } from '../validators/validate';
 
 const REFRESH_COOKIE = 'dms_refresh';
+const PASSWORD_RESET_COOKIE = 'dms_password_reset';
 
-function cookieOptions(expires: Date): CookieOptions {
+function cookieOptions(expires: Date, path = '/api/auth'): CookieOptions {
   return {
     httpOnly: true,
     secure: isProduction,
     sameSite: 'strict',
-    path: '/api/auth',
+    path,
     expires,
   };
 }
@@ -62,12 +63,23 @@ export class AuthController {
   verifyPasswordReset = asyncHandler(async (req: Request, res: Response) => {
     const input = parseWithSchema(verifyPasswordResetSchema, req.body);
     const result = await this.authService.verifyPasswordReset(input, getRequestContext(req));
-    res.json(result);
+    res.cookie(PASSWORD_RESET_COOKIE, result.resetToken, cookieOptions(result.expiresAt, '/api/auth/password'));
+    res.json({ verified: true });
   });
 
   resetPassword = asyncHandler(async (req: Request, res: Response) => {
     const input = parseWithSchema(resetPasswordSchema, req.body);
-    await this.authService.resetPassword(input, getRequestContext(req));
+    const resetToken = req.cookies?.[PASSWORD_RESET_COOKIE] as string | undefined;
+    if (!resetToken) {
+      throw new UnauthorizedError('Invalid or expired password reset session');
+    }
+    await this.authService.resetPassword({ ...input, resetToken }, getRequestContext(req));
+    res.clearCookie(PASSWORD_RESET_COOKIE, {
+      httpOnly: true,
+      secure: isProduction,
+      sameSite: 'strict',
+      path: '/api/auth/password',
+    });
     res.status(204).send();
   });
 

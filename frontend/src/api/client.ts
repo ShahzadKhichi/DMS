@@ -10,8 +10,9 @@ import type {
 } from '../types';
 
 const API_URL = '/api';
-export const PASSWORD_RESET_SESSION_KEY = 'securevault_password_reset_token';
-let accessToken: string | null = localStorage.getItem('securevault_access_token');
+let accessToken: string | null = null;
+let sessionRefresh: Promise<{ user: User; accessToken: string }> | null = null;
+localStorage.removeItem('securevault_access_token');
 const authEndpointsWithoutRefresh = new Set([
   '/auth/login',
   '/auth/register',
@@ -24,11 +25,7 @@ const authEndpointsWithoutRefresh = new Set([
 
 export function setAccessToken(token: string | null): void {
   accessToken = token;
-  if (token) {
-    localStorage.setItem('securevault_access_token', token);
-  } else {
-    localStorage.removeItem('securevault_access_token');
-  }
+  localStorage.removeItem('securevault_access_token');
 }
 
 async function request<T>(path: string, init: RequestInit = {}, retry = true): Promise<T> {
@@ -66,6 +63,18 @@ async function request<T>(path: string, init: RequestInit = {}, retry = true): P
 }
 
 export const api = {
+  refreshSession: () => {
+    if (!sessionRefresh) {
+      sessionRefresh = request<{ user: User; accessToken: string }>(
+        '/auth/refresh',
+        { method: 'POST' },
+        false,
+      ).finally(() => {
+        sessionRefresh = null;
+      });
+    }
+    return sessionRefresh;
+  },
   async login(email: string, password: string) {
     return request<{ user: User; accessToken: string }>('/auth/login', {
       method: 'POST',
@@ -89,14 +98,14 @@ export const api = {
       body: JSON.stringify({ email }),
     }),
   verifyPasswordReset: (email: string, code: string) =>
-    request<{ resetToken: string }>('/auth/password/verify', {
+    request<{ verified: boolean }>('/auth/password/verify', {
       method: 'POST',
       body: JSON.stringify({ email, code }),
     }),
-  resetPassword: (resetToken: string, newPassword: string) =>
+  resetPassword: (newPassword: string) =>
     request<void>('/auth/password/reset', {
       method: 'POST',
-      body: JSON.stringify({ resetToken, newPassword }),
+      body: JSON.stringify({ newPassword }),
     }),
   me: () => request<{ user: User }>('/auth/me'),
   logout: () => request<void>('/auth/logout', { method: 'POST' }),

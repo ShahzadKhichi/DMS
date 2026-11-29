@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowLeft, ArrowRight, Eye, EyeOff, Fingerprint, LockKeyhole, ShieldCheck } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { api, PASSWORD_RESET_SESSION_KEY } from '../api/client';
+import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 
 type AuthFlow = 'login' | 'register' | 'verify-signup' | 'forgot' | 'verify-reset';
@@ -43,8 +43,7 @@ export function AuthPage({ initialFlow = 'login' }: { initialFlow?: 'login' | 'r
         setInfo(result.message);
         setFlow('verify-reset');
       } else if (flow === 'verify-reset') {
-        const result = await api.verifyPasswordReset(email, code);
-        sessionStorage.setItem(PASSWORD_RESET_SESSION_KEY, result.resetToken);
+        await api.verifyPasswordReset(email, code);
         setCode('');
         navigate('/reset-password');
       }
@@ -94,24 +93,22 @@ export function AuthPage({ initialFlow = 'login' }: { initialFlow?: 'login' | 'r
             Your files.<br />Your keys.<br /><span className="text-lime-300">Your control.</span>
           </h1>
           <p className="mt-6 max-w-md text-base leading-7 text-white/60">
-            Keep sensitive documents protected with client-side access controls, encrypted storage, and a tamper-evident audit trail.
+            Keep sensitive documents protected with access controls, AES-256-GCM encryption at rest, and a tamper-evident audit trail.
           </p>
-          <img
+          <motion.img
             src="/illustrations/storyset-secure-login.svg"
-            alt=""
+            alt="Secure document access illustration"
             className="relative z-10 mt-5 h-40 w-full max-w-sm object-contain object-left xl:h-48"
+            animate={{ y: [0, -6, 0] }}
+            transition={{ duration: 5, repeat: Infinity, ease: 'easeInOut' }}
           />
-          <div className="mt-10 flex items-center gap-3 text-sm text-white/70">
-            <span className="flex -space-x-2">
-              {['M', 'A', 'J'].map((initial, index) => (
-                <span key={initial} className={`grid h-8 w-8 place-items-center rounded-full border-2 border-forest-950 text-xs font-semibold text-forest-950 ${['bg-lime-300', 'bg-sage-300', 'bg-sage-100'][index]}`}>{initial}</span>
-              ))}
-            </span>
-            <span>Trusted for the documents that matter.</span>
+          <div className="mt-8 flex items-center gap-2 text-sm text-white/70">
+            <ShieldCheck size={16} className="shrink-0 text-lime-300" />
+            <span>Email verification · encrypted storage · audited activity</span>
           </div>
         </div>
         <div className="relative z-10 flex justify-between text-xs text-white/40">
-          <span>© 2025 SecureVault</span><span>Built for privacy by design</span>
+          <span>© {new Date().getFullYear()} SecureVault</span><span>Built for privacy by design</span>
         </div>
       </section>
 

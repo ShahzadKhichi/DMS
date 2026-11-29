@@ -40,7 +40,6 @@ export const verifyPasswordResetSchema = z.object({
 });
 
 export const resetPasswordSchema = z.object({
-  resetToken: z.string().min(32).max(128),
   newPassword: passwordSchema,
 });
 

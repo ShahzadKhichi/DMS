@@ -20,15 +20,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let active = true;
     const restore = async () => {
-      if (!localStorage.getItem('securevault_access_token')) {
-        setLoading(false);
-        return;
-      }
       try {
-        const result = await api.me();
-        if (active) setUser(result.user);
+        const result = await api.refreshSession();
+        if (active) {
+          setAccessToken(result.accessToken);
+          setUser(result.user);
+        }
       } catch {
-        setAccessToken(null);
+        if (active) setAccessToken(null);
       } finally {
         if (active) setLoading(false);
       }

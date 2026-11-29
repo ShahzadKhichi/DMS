@@ -23,15 +23,23 @@ Important values:
 | Variable | Purpose |
 | --- | --- |
 | `PORT` | API listen port; defaults to `4000`. |
+| `TRUST_PROXY_HOPS` | Number of trusted reverse-proxy hops. Defaults to `0`; set this only to the actual proxy count when the API is reachable exclusively through those proxies. |
 | `DATABASE_URL` | PostgreSQL connection string. |
 | `REDIS_URL` | Redis connection string, used for OTP challenges and session state. |
 | `JWT_SECRET` | Secret used for access tokens and OTP hashing; use a unique value of at least 32 characters. |
 | `MASTER_KEY_BASE64` | Base64-encoded 32-byte key-encryption key. |
 | `STORAGE_DIR` | Local encrypted document storage location. |
 | `MAIL_HOST`, `MAIL_PORT`, `MAIL_USER`, `MAIL_PASS`, `MAIL_FROM` | SMTP delivery configuration. Use an app-specific SMTP password. |
-| `ADMIN_EMAIL`, `ADMIN_USERNAME`, `ADMIN_PASSWORD` | Initial administrator account settings. Change the sample password. |
+| `ADMIN_EMAIL`, `ADMIN_USERNAME`, `ADMIN_PASSWORD` | Initial administrator account settings. Use a unique production account and password. |
 
-Keep `.env` and all real secrets out of version control.
+Generate keys, then fill in the blank secret fields in `.env`:
+
+```sh
+openssl rand -hex 32
+openssl rand -base64 32
+```
+
+Production startup rejects the published development keys/passwords, the sample database password, non-HTTPS browser origins, and missing SMTP credentials. Set `CORS_ORIGIN` to the exact HTTPS frontend origin. Keep `.env` and all real secrets out of version control.
 
 ## Install and run
 
@@ -44,15 +52,19 @@ npm --prefix backend run dev
 
 The development server applies database migrations and ensures the bootstrap administrator exists at startup. The API defaults to `http://localhost:4000`; health checks are available at `/api/health` and `/api/health/ready`.
 
+When deploying behind a reverse proxy, set `TRUST_PROXY_HOPS` to the exact number of trusted hops. Do not expose the API directly while trusting forwarded client IP headers.
+
 ## API workflows
 
 - `POST /api/auth/register` starts registration and emails an OTP.
 - `POST /api/auth/register/verify` verifies the OTP and creates a session.
 - `POST /api/auth/password/forgot` requests a password-recovery OTP without disclosing whether the email is registered.
-- `POST /api/auth/password/verify` validates the OTP and returns a short-lived reset token.
-- `POST /api/auth/password/reset` consumes the reset token and sets the new password.
+- `POST /api/auth/password/verify` validates the OTP and sets a short-lived reset cookie.
+- `POST /api/auth/password/reset` consumes that cookie and sets the new password.
 
-The reset token is single-use, short-lived, and independent from the OTP. Do not log or persist the raw token outside the current reset flow.
+The reset token is single-use, short-lived, independent from the OTP, and delivered only through an HttpOnly, SameSite=Strict cookie. Redis stores its hash; the raw token is not returned in JSON or exposed to frontend JavaScript.
+
+Authentication endpoints check the browser `Origin` against `CORS_ORIGIN`, blocking cross-origin form submissions and login-CSRF attempts that could otherwise exploit same-site cookies from a sibling subdomain. Non-browser clients without an `Origin` header may still use the API.
 
 ## Commands
 

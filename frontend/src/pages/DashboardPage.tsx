@@ -239,8 +239,8 @@ export function DashboardPage() {
         <div className="mt-auto p-4">
           <div className="rounded-2xl border border-[#e5ecd9] bg-[#f7faef] p-4">
             <div className="mb-3 flex items-center justify-between text-xs font-semibold text-[#38542a]"><span className="flex items-center gap-2"><HardDrive size={14} /> Vault storage</span><span>Encrypted</span></div>
-            <div className="h-1.5 overflow-hidden rounded-full bg-[#e1e9d8]"><div className="h-full w-[14%] rounded-full bg-[#87b64b]" /></div>
-            <p className="mt-2 text-[11px] text-slate-500">{formatBytes(usedSpace)} used · local encrypted storage</p>
+            <p className="text-[11px] text-slate-500">{formatBytes(usedSpace)} used</p>
+            <p className="mt-1 text-[11px] text-slate-500">AES-256 encrypted at rest</p>
           </div>
           <button onClick={() => void signOut()} className="mt-4 flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-slate-500 transition hover:bg-slate-50 hover:text-slate-800">
             <LogOut size={17} /> Sign out
@@ -267,6 +267,31 @@ export function DashboardPage() {
           </div>
         </header>
 
+        <nav
+          aria-label="Mobile workspace navigation"
+          className="flex gap-2 overflow-x-auto border-b border-slate-200/80 bg-white px-5 py-3 lg:hidden"
+        >
+          {navItems.map(({ value, label, icon: Icon }) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={scope === value}
+              onClick={() => setScope(value)}
+              className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold transition ${
+                scope === value
+                  ? 'bg-[#eef4e6] text-[#456432]'
+                  : 'text-slate-500 hover:bg-slate-50 hover:text-slate-700'
+              }`}
+            >
+              <Icon size={15} />
+              {label}
+              {value === 'shared' && sharedCount > 0 && (
+                <span className="rounded-md bg-white/70 px-1.5 py-0.5 text-[10px]">{sharedCount}</span>
+              )}
+            </button>
+          ))}
+        </nav>
+
         <div className="mx-auto max-w-[1440px] px-5 pb-12 pt-8 md:px-9 md:pt-10">
           <div className="mb-8 flex flex-col justify-between gap-5 md:flex-row md:items-end">
             <div>
@@ -274,7 +299,13 @@ export function DashboardPage() {
               <h2 className="mt-1 text-[28px] font-semibold tracking-[-.04em] sm:text-[32px]">Your private workspace</h2>
               <p className="mt-1 text-sm text-slate-500">A secure place for everything important.</p>
             </div>
-            <img src="/illustrations/storyset-documents.svg" alt="" className="hidden h-20 w-24 object-contain md:block" />
+            <motion.img
+              src="/illustrations/storyset-documents.svg"
+              alt=""
+              className="hidden h-20 w-24 object-contain md:block"
+              animate={{ y: [0, -5, 0] }}
+              transition={{ duration: 5, repeat: Infinity, ease: 'easeInOut' }}
+            />
             <button onClick={() => fileInput.current?.click()} className="hidden items-center gap-2 self-start rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 md:flex">
               <UploadCloud size={16} /> Quick upload
             </button>
@@ -303,7 +334,17 @@ export function DashboardPage() {
               <div className="space-y-4 p-6">{[1, 2, 3].map((item) => <div key={item} className="h-[58px] animate-pulse rounded-lg bg-slate-100" />)}</div>
             ) : filteredDocuments.length === 0 ? (
               <div className="flex min-h-[330px] flex-col items-center justify-center px-6 text-center">
-                <div className="mb-4 grid h-16 w-16 place-items-center rounded-[20px] bg-[#f1f5ec] text-[#71934d]"><FolderOpen size={27} strokeWidth={1.5} /></div>
+                {search ? (
+                  <div className="mb-4 grid h-16 w-16 place-items-center rounded-[20px] bg-[#f1f5ec] text-[#71934d]"><FolderOpen size={27} strokeWidth={1.5} /></div>
+                ) : (
+                  <motion.img
+                    src="/illustrations/storyset-documents.svg"
+                    alt="Documents organized in your vault"
+                    className="mb-2 h-36 w-56 object-contain"
+                    animate={{ y: [0, -5, 0] }}
+                    transition={{ duration: 5, repeat: Infinity, ease: 'easeInOut' }}
+                  />
+                )}
                 <h4 className="font-semibold">{search ? 'No matching documents' : 'Your vault is ready'}</h4>
                 <p className="mt-1 max-w-sm text-sm leading-6 text-slate-500">{search ? 'Try another title or filename.' : 'Upload a document to get started. It will be encrypted before it is stored.'}</p>
                 {!search && <button onClick={() => setModal('upload')} className="mt-5 flex items-center gap-2 rounded-xl bg-forest-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-forest-800"><Plus size={16} /> Add your first document</button>}
@@ -354,7 +395,7 @@ export function DashboardPage() {
                 </div>
                 <div className="flex items-center justify-between border-t border-slate-100 bg-[#fbfcfd] px-5 py-3.5 text-xs text-slate-400 md:px-6">
                   <span>Showing {filteredDocuments.length} of {documents.length}</span>
-                  <span className="flex items-center gap-1.5"><LockKeyhole size={12} /> End-to-end protected storage</span>
+                  <span className="flex items-center gap-1.5"><LockKeyhole size={12} /> Encrypted at rest · access controlled</span>
                 </div>
               </>
             )}
@@ -374,7 +415,13 @@ export function DashboardPage() {
             <div role="dialog" aria-modal="true" aria-labelledby="upload-title" className="w-full max-w-[470px] rounded-2xl bg-white p-6 shadow-2xl sm:p-8">
               <ModalHeading title="Add to your vault" subtitle="Your file is encrypted before it is safely stored." onClose={() => setModal(null)} />
               <button disabled={busy} onClick={() => fileInput.current?.click()} className="mt-7 flex w-full flex-col items-center rounded-2xl border-2 border-dashed border-slate-200 bg-[#fbfcfa] px-5 py-10 text-center transition hover:border-[#9ab77e] hover:bg-[#f8fbf2] disabled:opacity-60">
-                <img src="/illustrations/storyset-upload.svg" alt="" className="mb-3 h-28 w-44 object-contain" />
+                <motion.img
+                  src="/illustrations/storyset-upload.svg"
+                  alt=""
+                  className="mb-3 h-28 w-44 object-contain"
+                  animate={{ y: [0, -4, 0] }}
+                  transition={{ duration: 4.5, repeat: Infinity, ease: 'easeInOut' }}
+                />
                 <span className="text-sm font-semibold">{busy ? 'Encrypting and uploading…' : 'Click to choose a file'}</span>
                 <span className="mt-1 text-xs text-slate-400">PDF, TXT, MD, DOCX, PNG or JPG · max 20 MB</span>
               </button>

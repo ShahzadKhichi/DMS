@@ -10,6 +10,7 @@ import { RedisService } from '../infrastructure/cache/RedisService';
 import { asyncHandler } from '../shared/asyncHandler';
 import { authenticate, requireAdmin } from '../middleware/auth';
 import { apiRateLimiter, authRateLimiter } from '../middleware/rateLimits';
+import { requireTrustedOrigin } from '../middleware/requireTrustedOrigin';
 import { uploadSingleFile } from '../middleware/upload';
 
 const healthHandler: RequestHandler = (_req, res) => {
@@ -35,14 +36,14 @@ export function createApiRouter(): Router {
   router.get('/health', healthHandler);
   router.get('/health/ready', readinessHandler);
 
-  router.post('/auth/register', authRateLimiter, auth.register);
-  router.post('/auth/register/verify', authRateLimiter, auth.verifyRegistration);
-  router.post('/auth/login', authRateLimiter, auth.login);
-  router.post('/auth/password/forgot', authRateLimiter, auth.requestPasswordReset);
-  router.post('/auth/password/verify', authRateLimiter, auth.verifyPasswordReset);
-  router.post('/auth/password/reset', authRateLimiter, auth.resetPassword);
-  router.post('/auth/refresh', authRateLimiter, auth.refresh);
-  router.post('/auth/logout', authenticate, auth.logout);
+  router.post('/auth/register', authRateLimiter, requireTrustedOrigin, auth.register);
+  router.post('/auth/register/verify', authRateLimiter, requireTrustedOrigin, auth.verifyRegistration);
+  router.post('/auth/login', authRateLimiter, requireTrustedOrigin, auth.login);
+  router.post('/auth/password/forgot', authRateLimiter, requireTrustedOrigin, auth.requestPasswordReset);
+  router.post('/auth/password/verify', authRateLimiter, requireTrustedOrigin, auth.verifyPasswordReset);
+  router.post('/auth/password/reset', authRateLimiter, requireTrustedOrigin, auth.resetPassword);
+  router.post('/auth/refresh', authRateLimiter, requireTrustedOrigin, auth.refresh);
+  router.post('/auth/logout', authenticate, requireTrustedOrigin, auth.logout);
   router.get('/auth/me', authenticate, auth.me);
 
   router.get('/documents/shared-with-me', authenticate, apiRateLimiter, shares.listSharedWithMe);

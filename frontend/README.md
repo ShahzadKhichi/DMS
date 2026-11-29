@@ -26,7 +26,9 @@ Vite serves the app at `http://localhost:5173` by default and proxies `/api` and
 - `/reset-password` — new-password form after a valid recovery OTP has been verified.
 - `/credits` — Storyset artwork attribution.
 
-Recovery verifies the emailed code before navigating to the new-password page. A short-lived reset token is held in session storage for that flow and removed after successful password reset.
+Recovery verifies the emailed code before navigating to the new-password page. The API sets the short-lived reset authorization as an HttpOnly, SameSite=Strict cookie; the browser JavaScript never receives or stores the raw token.
+
+Access tokens are held in memory only. On page reload, the frontend requests a fresh access token through the HttpOnly refresh cookie, instead of persisting bearer credentials in `localStorage`.
 
 ## Tests
 

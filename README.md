@@ -40,7 +40,7 @@ PROGRESS.md  Project implementation and verification summary
    cp backend/.env.example backend/.env
    ```
 
-   Set a unique `JWT_SECRET`, a random 32-byte base64 `MASTER_KEY_BASE64`, and valid SMTP credentials. Never commit `backend/.env` or real credentials.
+   Generate and set a unique `JWT_SECRET`, a random 32-byte base64 `MASTER_KEY_BASE64`, a strong administrator password, and valid SMTP credentials. Production mode also requires an HTTPS `CORS_ORIGIN`. Never commit `backend/.env` or real credentials.
 
 3. Install dependencies and start the API and frontend in separate terminals:
 

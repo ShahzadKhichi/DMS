@@ -37,6 +37,12 @@ describe('Auth entity - registration, sessions and lockout', () => {
     expect(started.body.accessToken).toBeUndefined();
     expect(started.body).not.toHaveProperty('code');
 
+    const crossOriginLogin = await agent
+      .post('/api/auth/login')
+      .set('Origin', 'https://attacker.example')
+      .send({ email: 'alice@test.local', password: 'Password12345' });
+    expect(crossOriginLogin.status).toBe(403);
+
     const loginBeforeVerification = await agent
       .post('/api/auth/login')
       .send({ email: 'alice@test.local', password: 'Password12345' });
@@ -111,25 +117,35 @@ describe('Auth entity - registration, sessions and lockout', () => {
       .send({ email: 'reset@test.local', code: wrongCode });
     expect(rejected.status).toBe(401);
 
-    const verified = await request(ctx.app)
+    const resetAgent = request.agent(ctx.app);
+    const verified = await resetAgent
       .post('/api/auth/password/verify')
       .send({ email: 'reset@test.local', code });
     expect(verified.status).toBe(200);
-    expect(verified.body.resetToken).toEqual(expect.any(String));
+    expect(verified.body).toEqual({ verified: true });
+    expect(verified.headers['set-cookie']?.[0]).toContain('dms_password_reset=');
+    expect(verified.headers['set-cookie']?.[0]).toContain('HttpOnly');
+    expect(verified.headers['set-cookie']?.[0]).toContain('Path=/api/auth/password');
 
     const invalidReset = await request(ctx.app)
       .post('/api/auth/password/reset')
-      .send({ resetToken: 'invalid-token', newPassword: 'NewPassword123' });
+      .send({ newPassword: 'NewPassword123' });
     expect(invalidReset.status).toBe(401);
 
-    const reset = await request(ctx.app)
+    const crossOriginReset = await request(ctx.app)
       .post('/api/auth/password/reset')
-      .send({ resetToken: verified.body.resetToken, newPassword: 'NewPassword123' });
+      .set('Origin', 'https://attacker.example')
+      .send({ newPassword: 'NewPassword123' });
+    expect(crossOriginReset.status).toBe(403);
+
+    const reset = await resetAgent
+      .post('/api/auth/password/reset')
+      .send({ newPassword: 'NewPassword123' });
     expect(reset.status).toBe(204);
 
-    const reusedToken = await request(ctx.app)
+    const reusedToken = await resetAgent
       .post('/api/auth/password/reset')
-      .send({ resetToken: verified.body.resetToken, newPassword: 'AnotherPassword123' });
+      .send({ newPassword: 'AnotherPassword123' });
     expect(reusedToken.status).toBe(401);
 
     const oldPassword = await request(ctx.app)

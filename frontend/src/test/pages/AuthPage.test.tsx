@@ -17,10 +17,7 @@ const api = vi.hoisted(() => ({
 }));
 
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => auth }));
-vi.mock('../../api/client', () => ({
-  api,
-  PASSWORD_RESET_SESSION_KEY: 'test-reset-token-key',
-}));
+vi.mock('../../api/client', () => ({ api }));
 
 describe('AuthPage verification and recovery flows', () => {
   beforeEach(() => {
@@ -51,11 +48,39 @@ describe('AuthPage verification and recovery flows', () => {
     await waitFor(() => expect(auth.verifySignUp).toHaveBeenCalledWith('new@example.com', '123456'));
   });
 
+  it('keeps the same illustration on the left through login, signup, and recovery', async () => {
+    render(
+      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <AuthPage initialFlow="login" />
+      </MemoryRouter>,
+    );
+
+    const illustration = screen.getByRole('img', { name: 'Secure document access illustration' });
+    expect(illustration).toHaveAttribute('src', '/illustrations/storyset-secure-login.svg');
+    expect(illustration.closest('section')).toHaveClass('lg:flex');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Forgot password?' }));
+    await screen.findByRole('heading', { name: 'Forgot your password?' });
+    expect(screen.getByRole('img', { name: 'Secure document access illustration' })).toHaveAttribute(
+      'src',
+      '/illustrations/storyset-secure-login.svg',
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /back to sign in/i }));
+    await screen.findByRole('heading', { name: 'Welcome back' });
+    fireEvent.click(screen.getByRole('button', { name: 'Create an account' }));
+    await screen.findByRole('heading', { name: 'Create your account' });
+    expect(screen.getByRole('img', { name: 'Secure document access illustration' })).toHaveAttribute(
+      'src',
+      '/illustrations/storyset-secure-login.svg',
+    );
+  });
+
   it('verifies a password-reset OTP before routing to the new-password page', async () => {
     api.requestPasswordReset.mockResolvedValue({
       message: 'If an account exists for that email, a password reset code has been sent.',
     });
-    api.verifyPasswordReset.mockResolvedValue({ resetToken: 'one-time-reset-token' });
+    api.verifyPasswordReset.mockResolvedValue({ verified: true });
     api.resetPassword.mockResolvedValue(undefined);
     render(
       <MemoryRouter initialEntries={['/login']} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
@@ -87,7 +112,7 @@ describe('AuthPage verification and recovery flows', () => {
     fireEvent.change(screen.getByLabelText('Confirm new password'), { target: { value: 'BetterPassword123' } });
     fireEvent.click(screen.getByRole('button', { name: /save new password/i }));
 
-    await waitFor(() => expect(api.resetPassword).toHaveBeenCalledWith('one-time-reset-token', 'BetterPassword123'));
+    await waitFor(() => expect(api.resetPassword).toHaveBeenCalledWith('BetterPassword123'));
     expect(await screen.findByRole('heading', { name: 'Welcome back' })).toBeInTheDocument();
   });
 });

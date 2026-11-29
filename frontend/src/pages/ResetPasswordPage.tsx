@@ -2,11 +2,10 @@ import { useState, type FormEvent } from 'react';
 import { motion } from 'framer-motion';
 import { ArrowRight, Fingerprint, LockKeyhole, ShieldCheck } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
-import { api, PASSWORD_RESET_SESSION_KEY } from '../api/client';
+import { api } from '../api/client';
 
 export function ResetPasswordPage() {
   const navigate = useNavigate();
-  const [resetToken] = useState(() => sessionStorage.getItem(PASSWORD_RESET_SESSION_KEY));
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
   const [error, setError] = useState('');
@@ -19,15 +18,9 @@ export function ResetPasswordPage() {
       setError('The passwords do not match.');
       return;
     }
-    if (!resetToken) {
-      setError('Your verification session has expired. Request a new code to continue.');
-      return;
-    }
-
     setBusy(true);
     try {
-      await api.resetPassword(resetToken, password);
-      sessionStorage.removeItem(PASSWORD_RESET_SESSION_KEY);
+      await api.resetPassword(password);
       navigate('/login?passwordReset=1');
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Something went wrong. Please try again.');
@@ -56,22 +49,10 @@ export function ResetPasswordPage() {
         </div>
         <h1 className="text-3xl font-semibold tracking-[-.04em]">Choose a new password</h1>
         <p className="mt-2 text-sm leading-6 text-slate-500">
-          {resetToken
-            ? 'Your email is verified. Choose a strong password to secure your account.'
-            : 'Verify your email with a one-time code before choosing a new password.'}
+          This step requires a recently verified recovery code. Choose a strong password you have not used before.
         </p>
 
-        {!resetToken ? (
-          <div className="mt-6">
-            <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-              Your verification session is unavailable or has expired. Request a new code to continue.
-            </p>
-            <Link to="/login" className="mt-5 flex items-center justify-center gap-2 text-sm font-semibold text-[#315d3e] hover:text-[#203f2b]">
-              Back to sign in
-            </Link>
-          </div>
-        ) : (
-          <form onSubmit={(event) => void submit(event)} className="mt-6 space-y-5">
+        <form onSubmit={(event) => void submit(event)} className="mt-6 space-y-5">
             <label className="block text-sm font-medium text-slate-700">
               New password
               <input
@@ -110,8 +91,10 @@ export function ResetPasswordPage() {
               {busy ? 'Saving password…' : 'Save new password'}
               {!busy && <ArrowRight size={16} />}
             </button>
-          </form>
-        )}
+        </form>
+        <Link to="/login" className="mt-5 flex items-center justify-center text-sm font-semibold text-[#315d3e] hover:text-[#203f2b]">
+          Back to sign in
+        </Link>
         <p className="mt-8 flex items-center justify-center gap-2 text-xs text-slate-400">
           <ShieldCheck size={14} /> Your connection is protected with secure authentication
         </p>

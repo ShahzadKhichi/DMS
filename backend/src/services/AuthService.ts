@@ -300,7 +300,7 @@ export class AuthService {
   async verifyPasswordReset(
     input: VerifyPasswordResetInput,
     context: RequestContext,
-  ): Promise<{ resetToken: string }> {
+  ): Promise<{ resetToken: string; expiresAt: Date }> {
     const email = input.email.trim().toLowerCase();
     const key = `auth:password-reset:${email}`;
     const challenge = await this.readChallenge(key, otpChallengeSchema);
@@ -316,6 +316,7 @@ export class AuthService {
 
     const resetToken = randomBytes(32).toString('base64url');
     const resetTokenHash = createHash('sha256').update(resetToken).digest('hex');
+    const expiresAt = new Date(Date.now() + PASSWORD_RESET_TOKEN_TTL_SECONDS * 1000);
     await this.redis.del(key);
     await this.redis.set(
       `auth:password-reset-session:${resetTokenHash}`,
@@ -332,7 +333,7 @@ export class AuthService {
       userAgent: context.userAgent ?? null,
     });
 
-    return { resetToken };
+    return { resetToken, expiresAt };
   }
 
   async resetPassword(input: ResetPasswordInput, context: RequestContext): Promise<void> {
