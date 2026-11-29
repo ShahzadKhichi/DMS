@@ -107,14 +107,30 @@ describe('Auth entity - registration, sessions and lockout', () => {
     const code = ctx.email.latestCode('reset@test.local', 'password-reset');
     const wrongCode = code === '000000' ? '000001' : '000000';
     const rejected = await request(ctx.app)
-      .post('/api/auth/password/reset')
-      .send({ email: 'reset@test.local', code: wrongCode, newPassword: 'NewPassword123' });
+      .post('/api/auth/password/verify')
+      .send({ email: 'reset@test.local', code: wrongCode });
     expect(rejected.status).toBe(401);
+
+    const verified = await request(ctx.app)
+      .post('/api/auth/password/verify')
+      .send({ email: 'reset@test.local', code });
+    expect(verified.status).toBe(200);
+    expect(verified.body.resetToken).toEqual(expect.any(String));
+
+    const invalidReset = await request(ctx.app)
+      .post('/api/auth/password/reset')
+      .send({ resetToken: 'invalid-token', newPassword: 'NewPassword123' });
+    expect(invalidReset.status).toBe(401);
 
     const reset = await request(ctx.app)
       .post('/api/auth/password/reset')
-      .send({ email: 'reset@test.local', code, newPassword: 'NewPassword123' });
+      .send({ resetToken: verified.body.resetToken, newPassword: 'NewPassword123' });
     expect(reset.status).toBe(204);
+
+    const reusedToken = await request(ctx.app)
+      .post('/api/auth/password/reset')
+      .send({ resetToken: verified.body.resetToken, newPassword: 'AnotherPassword123' });
+    expect(reusedToken.status).toBe(401);
 
     const oldPassword = await request(ctx.app)
       .post('/api/auth/login')

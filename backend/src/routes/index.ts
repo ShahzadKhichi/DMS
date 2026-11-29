@@ -39,6 +39,7 @@ export function createApiRouter(): Router {
   router.post('/auth/register/verify', authRateLimiter, auth.verifyRegistration);
   router.post('/auth/login', authRateLimiter, auth.login);
   router.post('/auth/password/forgot', authRateLimiter, auth.requestPasswordReset);
+  router.post('/auth/password/verify', authRateLimiter, auth.verifyPasswordReset);
   router.post('/auth/password/reset', authRateLimiter, auth.resetPassword);
   router.post('/auth/refresh', authRateLimiter, auth.refresh);
   router.post('/auth/logout', authenticate, auth.logout);

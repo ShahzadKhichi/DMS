@@ -1,42 +1,127 @@
+import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowRight, Fingerprint, LockKeyhole, Share2, ShieldCheck } from 'lucide-react';
+import {
+  ArrowRight,
+  Check,
+  FileClock,
+  Fingerprint,
+  FolderLock,
+  KeyRound,
+  LockKeyhole,
+  Menu,
+  MailCheck,
+  Share2,
+  ShieldCheck,
+  X,
+} from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 const features = [
   {
     icon: LockKeyhole,
-    title: 'Protected at rest',
-    description: 'Documents are encrypted before storage and checked for integrity when accessed.',
+    title: 'Private by design',
+    description:
+      'Documents are encrypted before storage and checked for integrity when accessed, helping keep important files protected.',
   },
   {
     icon: Share2,
     title: 'Sharing on your terms',
-    description: 'Choose viewer or editor access, and revoke sharing whenever you need to.',
+    description:
+      'Give people viewer or editor access when they need it, and revoke their access when you are done.',
   },
   {
-    icon: ShieldCheck,
-    title: 'Changes you can verify',
-    description: 'Review document activity in a tamper-evident audit history.',
+    icon: FileClock,
+    title: 'A clear activity trail',
+    description:
+      'Review document activity in a tamper-evident audit history, so important changes do not disappear into the background.',
   },
 ];
 
+const steps = [
+  {
+    number: '01',
+    title: 'Create your account',
+    description: 'Verify your email address with a one-time code to get started.',
+    icon: MailCheck,
+  },
+  {
+    number: '02',
+    title: 'Add your documents',
+    description: 'Keep your important files organized in one private workspace.',
+    icon: FolderLock,
+  },
+  {
+    number: '03',
+    title: 'Share with confidence',
+    description: 'Choose who can view or edit, and stay informed about activity.',
+    icon: KeyRound,
+  },
+];
+
+function Brand() {
+  return (
+    <Link to="/" className="flex items-center gap-3" aria-label="SecureVault home">
+      <span className="grid h-10 w-10 place-items-center rounded-xl bg-lime-300 text-forest-950">
+        <Fingerprint size={22} strokeWidth={2.2} />
+      </span>
+      <span className="text-xl font-semibold tracking-tight text-ink-950">SecureVault</span>
+    </Link>
+  );
+}
+
 export function LandingPage() {
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
   return (
     <main className="overflow-hidden bg-canvas text-ink-950">
-      <header className="relative z-10 mx-auto flex h-[76px] max-w-7xl items-center justify-between px-6 sm:px-10">
-        <Link to="/" className="flex items-center gap-3" aria-label="SecureVault home">
-          <span className="grid h-10 w-10 place-items-center rounded-xl bg-lime-300 text-forest-950">
-            <Fingerprint size={22} strokeWidth={2.2} />
-          </span>
-          <span className="text-xl font-semibold tracking-tight">SecureVault</span>
-        </Link>
-        <nav className="flex items-center gap-3">
-          <Link to="/login" className="rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-white hover:text-forest-900">
-            Sign in
-          </Link>
-          <Link to="/signup" className="inline-flex items-center gap-2 rounded-xl bg-forest-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-forest-800">
-            Get started <ArrowRight size={15} />
-          </Link>
+      <header className="sticky top-0 z-30 border-b border-slate-200/70 bg-canvas/90 backdrop-blur-xl">
+        <div className="mx-auto flex h-[76px] max-w-7xl items-center justify-between px-6 sm:px-10">
+          <Brand />
+          <nav aria-label="Main navigation" className="hidden items-center gap-7 md:flex">
+            <a href="#features" className="text-sm font-medium text-slate-600 transition hover:text-forest-900">Features</a>
+            <a href="#how-it-works" className="text-sm font-medium text-slate-600 transition hover:text-forest-900">How it works</a>
+            <a href="#security" className="text-sm font-medium text-slate-600 transition hover:text-forest-900">Security</a>
+          </nav>
+          <nav aria-label="Account navigation" className="flex items-center gap-2 sm:gap-3">
+            <button
+              type="button"
+              className="grid h-10 w-10 place-items-center rounded-xl text-slate-600 hover:bg-white md:hidden"
+              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              aria-expanded={mobileMenuOpen}
+              aria-controls="mobile-navigation"
+              onClick={() => setMobileMenuOpen((open) => !open)}
+            >
+              {mobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
+            </button>
+            <Link to="/login" className="rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-white hover:text-forest-900 sm:px-4">
+              Sign in
+            </Link>
+            <Link to="/signup" aria-label="Get started" className="inline-flex items-center gap-2 rounded-xl bg-forest-900 px-3 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-forest-800 sm:px-4">
+              <span className="hidden sm:inline">Get started</span>
+              <span className="sm:hidden">Sign up</span>
+              <ArrowRight size={15} />
+            </Link>
+          </nav>
+        </div>
+        <nav
+          id="mobile-navigation"
+          aria-label="Mobile navigation"
+          className={`${mobileMenuOpen ? 'grid' : 'hidden'} gap-1 border-t border-slate-200/70 bg-canvas px-6 py-3 md:hidden`}
+        >
+          {[
+            ['Features', '#features'],
+            ['How it works', '#how-it-works'],
+            ['Security', '#security'],
+          ].map(([label, href]) => (
+            <a
+              key={href}
+              href={href}
+              onClick={() => setMobileMenuOpen(false)}
+              className="rounded-lg px-3 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-white hover:text-forest-900"
+            >
+              {label}
+            </a>
+          ))}
         </nav>
       </header>
 
@@ -80,10 +165,12 @@ export function LandingPage() {
           transition={{ duration: 0.5, delay: 0.08, ease: 'easeOut' }}
         >
           <div className="absolute inset-5 rounded-[1.5rem] bg-[#f7faef]" />
-          <img
+          <motion.img
             src="/illustrations/storyset-server.svg"
             alt="Secure digital infrastructure"
             className="relative z-10 h-64 w-full object-contain sm:h-[360px]"
+            animate={{ y: [0, -8, 0] }}
+            transition={{ duration: 5, repeat: Infinity, ease: 'easeInOut' }}
           />
           <div className="absolute bottom-7 left-7 z-20 flex items-center gap-2 rounded-xl border border-slate-100 bg-white/95 px-3 py-2 text-xs font-medium text-slate-600 shadow-sm">
             <span className="h-2 w-2 rounded-full bg-[#81a957]" /> Your files, protected
@@ -91,16 +178,19 @@ export function LandingPage() {
         </motion.div>
       </section>
 
-      <section className="border-y border-slate-200/70 bg-white/75">
-        <div className="mx-auto max-w-7xl px-6 py-14 sm:px-10 sm:py-16">
+      <section id="features" className="scroll-mt-24 border-y border-slate-200/70 bg-white/75">
+        <div className="mx-auto max-w-7xl px-6 py-16 sm:px-10 sm:py-20">
           <motion.div
-            className="mb-8 max-w-xl"
+            className="mb-9 max-w-2xl"
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.35 }}
           >
             <p className="text-xs font-bold uppercase tracking-[.16em] text-[#6f934d]">Built for peace of mind</p>
             <h2 className="mt-3 text-3xl font-semibold tracking-[-.04em] sm:text-4xl">Security that feels simple.</h2>
+            <p className="mt-4 max-w-xl leading-7 text-slate-500">
+              The tools you need to manage sensitive documents, without making everyday work feel complicated.
+            </p>
           </motion.div>
           <div className="grid gap-4 md:grid-cols-3">
             {features.map(({ icon: Icon, title, description }, index) => (
@@ -120,9 +210,115 @@ export function LandingPage() {
         </div>
       </section>
 
-      <footer className="mx-auto flex max-w-7xl flex-col gap-3 px-6 py-7 text-xs text-slate-400 sm:flex-row sm:items-center sm:justify-between sm:px-10">
-        <span className="font-semibold text-slate-500">SecureVault</span>
-        <span>Private document management, designed around your control.</span>
+      <section className="mx-auto grid max-w-7xl items-center gap-10 px-6 py-16 sm:px-10 sm:py-20 lg:grid-cols-2 lg:gap-16">
+        <div className="order-2 rounded-[2rem] bg-[#f0f5e9] p-5 sm:p-8 lg:order-1">
+          <motion.img
+            src="/illustrations/storyset-documents.svg"
+            alt="Documents organized in a workspace"
+            className="mx-auto h-64 w-full object-contain sm:h-[340px]"
+            loading="lazy"
+            animate={{ y: [0, -6, 0] }}
+            transition={{ duration: 5.5, repeat: Infinity, ease: 'easeInOut' }}
+          />
+        </div>
+        <div id="security" className="order-1 scroll-mt-28 lg:order-2">
+          <p className="text-xs font-bold uppercase tracking-[.16em] text-[#6f934d]">Protection with purpose</p>
+          <h2 className="mt-3 text-3xl font-semibold tracking-[-.04em] sm:text-4xl">More control over every file.</h2>
+          <p className="mt-4 leading-7 text-slate-500">
+            SecureVault brings document protection and collaboration into the same straightforward workspace.
+            Set access intentionally, verify activity, and keep your files together.
+          </p>
+          <ul className="mt-6 space-y-3">
+            {[
+              'Encryption and integrity checks for stored documents',
+              'Viewer and editor permissions for shared files',
+              'An audit history for reviewing document activity',
+            ].map((item) => (
+              <li key={item} className="flex items-start gap-3 text-sm leading-6 text-slate-600">
+                <span className="mt-1 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-[#e8f0dd] text-[#568034]"><Check size={13} /></span>
+                {item}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      <section id="how-it-works" className="scroll-mt-24 border-y border-slate-200/70 bg-[#f0f4eb]">
+        <div className="mx-auto grid max-w-7xl items-center gap-10 px-6 py-16 sm:px-10 sm:py-20 lg:grid-cols-[.9fr_1.1fr] lg:gap-16">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[.16em] text-[#6f934d]">A straightforward workflow</p>
+            <h2 className="mt-3 text-3xl font-semibold tracking-[-.04em] sm:text-4xl">Ready when you are.</h2>
+            <p className="mt-4 max-w-lg leading-7 text-slate-500">
+              Get set up in a few steps, then manage your files and sharing from one place.
+            </p>
+            <Link to="/signup" className="mt-7 inline-flex items-center gap-2 rounded-xl bg-forest-900 px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-forest-800">
+              Get started <ArrowRight size={16} />
+            </Link>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {steps.map(({ number, title, description, icon: Icon }) => (
+              <article key={number} className="rounded-2xl border border-white bg-white/85 p-5 shadow-sm">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold tracking-widest text-[#6f934d]">{number}</span>
+                  <Icon size={18} className="text-[#6f934d]" />
+                </div>
+                <h3 className="mt-7 text-sm font-semibold">{title}</h3>
+                <p className="mt-2 text-sm leading-6 text-slate-500">{description}</p>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-7xl px-6 py-16 sm:px-10 sm:py-20">
+        <div className="relative overflow-hidden rounded-[2rem] bg-forest-900 px-6 py-12 text-white sm:px-12 sm:py-14">
+          <div className="absolute -right-20 -top-32 h-72 w-72 rounded-full border border-white/10" />
+          <div className="absolute -right-8 -top-20 h-48 w-48 rounded-full border border-white/10" />
+          <div className="relative max-w-2xl">
+            <p className="text-xs font-bold uppercase tracking-[.16em] text-lime-300">Your files. Your control.</p>
+            <h2 className="mt-3 text-3xl font-semibold tracking-[-.04em] sm:text-4xl">Make room for more confident work.</h2>
+            <p className="mt-4 max-w-xl leading-7 text-white/70">
+              Start with a verified account and a private place for the documents that matter.
+            </p>
+            <Link to="/signup" className="mt-7 inline-flex items-center gap-2 rounded-xl bg-lime-300 px-5 py-3.5 text-sm font-semibold text-forest-950 transition hover:bg-lime-200">
+              Create your secure vault <ArrowRight size={16} />
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      <footer className="border-t border-slate-200 bg-white">
+        <div className="mx-auto max-w-7xl px-6 py-10 sm:px-10">
+          <div className="flex flex-col justify-between gap-8 sm:flex-row sm:items-start">
+            <div className="max-w-sm">
+              <Brand />
+              <p className="mt-4 text-sm leading-6 text-slate-500">
+                Private document management, designed around your control.
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-10 sm:gap-16">
+              <div>
+                <h2 className="text-xs font-bold uppercase tracking-[.14em] text-slate-400">Explore</h2>
+                <nav aria-label="Footer navigation" className="mt-4 flex flex-col gap-3 text-sm text-slate-600">
+                  <a href="#features" className="transition hover:text-forest-900">Features</a>
+                  <a href="#how-it-works" className="transition hover:text-forest-900">How it works</a>
+                  <a href="#security" className="transition hover:text-forest-900">Security</a>
+                </nav>
+              </div>
+              <div>
+                <h2 className="text-xs font-bold uppercase tracking-[.14em] text-slate-400">Your account</h2>
+                <nav aria-label="Account links" className="mt-4 flex flex-col gap-3 text-sm text-slate-600">
+                  <Link to="/login" className="transition hover:text-forest-900">Sign in</Link>
+                  <Link to="/signup" className="transition hover:text-forest-900">Create account</Link>
+                </nav>
+              </div>
+            </div>
+          </div>
+          <div className="mt-9 flex flex-col gap-2 border-t border-slate-100 pt-5 text-xs text-slate-400 sm:flex-row sm:items-center sm:justify-between">
+            <span>© {new Date().getFullYear()} SecureVault. All rights reserved.</span>
+            <span>Private document management, made simple.</span>
+          </div>
+        </div>
       </footer>
     </main>
   );

@@ -1,4 +1,4 @@
-import { createHmac, randomInt, randomUUID, timingSafeEqual } from 'crypto';
+import { createHash, createHmac, randomBytes, randomInt, randomUUID, timingSafeEqual } from 'crypto';
 import { inject, injectable } from 'tsyringe';
 import { z } from 'zod';
 import { env } from '../config';
@@ -37,9 +37,13 @@ export interface VerifyRegistrationInput {
   code: string;
 }
 
-export interface ResetPasswordInput {
+export interface VerifyPasswordResetInput {
   email: string;
   code: string;
+}
+
+export interface ResetPasswordInput {
+  resetToken: string;
   newPassword: string;
 }
 
@@ -54,6 +58,7 @@ export interface AuthResult {
 const MAX_FAILED_ATTEMPTS = 5;
 const LOCK_DURATION_MS = 15 * 60 * 1000;
 const OTP_TTL_SECONDS = 10 * 60;
+const PASSWORD_RESET_TOKEN_TTL_SECONDS = 10 * 60;
 const MAX_OTP_ATTEMPTS = 5;
 const otpChallengeSchema = z.object({
   otpHash: z.string().regex(/^[a-f0-9]{64}$/),
@@ -63,6 +68,10 @@ const registrationChallengeSchema = otpChallengeSchema.extend({
   email: z.string().email(),
   username: z.string().min(3),
   passwordHash: z.string().min(1),
+});
+const passwordResetSessionSchema = z.object({
+  userId: z.string().uuid(),
+  email: z.string().email(),
 });
 
 @injectable()
@@ -288,7 +297,10 @@ export class AuthService {
     });
   }
 
-  async resetPassword(input: ResetPasswordInput, context: RequestContext): Promise<void> {
+  async verifyPasswordReset(
+    input: VerifyPasswordResetInput,
+    context: RequestContext,
+  ): Promise<{ resetToken: string }> {
     const email = input.email.trim().toLowerCase();
     const key = `auth:password-reset:${email}`;
     const challenge = await this.readChallenge(key, otpChallengeSchema);
@@ -302,7 +314,52 @@ export class AuthService {
       throw new UnauthorizedError('Invalid or expired verification code');
     }
 
+    const resetToken = randomBytes(32).toString('base64url');
+    const resetTokenHash = createHash('sha256').update(resetToken).digest('hex');
     await this.redis.del(key);
+    await this.redis.set(
+      `auth:password-reset-session:${resetTokenHash}`,
+      JSON.stringify({ userId: user.id, email: user.email }),
+      PASSWORD_RESET_TOKEN_TTL_SECONDS,
+    );
+    await this.audit.record('auth.password_reset_otp_verified', {
+      actorId: user.id,
+      actorEmail: user.email,
+      targetType: 'user',
+      targetId: user.id,
+      metadata: { expiresInSeconds: PASSWORD_RESET_TOKEN_TTL_SECONDS },
+      ip: context.ip ?? null,
+      userAgent: context.userAgent ?? null,
+    });
+
+    return { resetToken };
+  }
+
+  async resetPassword(input: ResetPasswordInput, context: RequestContext): Promise<void> {
+    const resetTokenHash = createHash('sha256').update(input.resetToken).digest('hex');
+    const key = `auth:password-reset-session:${resetTokenHash}`;
+    const serialized = await this.redis.getAndDelete(key);
+    if (!serialized) {
+      throw new UnauthorizedError('Invalid or expired password reset session');
+    }
+
+    let decoded: unknown;
+    try {
+      decoded = JSON.parse(serialized);
+    } catch {
+      throw new UnauthorizedError('Invalid or expired password reset session');
+    }
+    const parsed = passwordResetSessionSchema.safeParse(decoded);
+    if (!parsed.success) {
+      throw new UnauthorizedError('Invalid or expired password reset session');
+    }
+
+    const { userId } = parsed.data;
+    const user = await this.users.findById(userId);
+    if (!user || !user.isActive) {
+      throw new UnauthorizedError('Invalid or expired password reset session');
+    }
+
     const passwordHash = await this.passwords.hash(input.newPassword);
     await this.users.updatePasswordHash(user.id, passwordHash);
     await this.users.updateLoginState(user.id, 0, null);

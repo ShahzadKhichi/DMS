@@ -1,0 +1,52 @@
+# SecureVault Frontend
+
+The frontend is a React 18 and TypeScript single-page application. Tailwind CSS provides styling, React Router handles navigation, and Framer Motion provides transitions and illustration motion.
+
+## Requirements
+
+- Node.js 20 or newer and npm.
+- The backend API running on `http://localhost:4000` for authenticated features.
+
+## Install and run
+
+From the repository root:
+
+```sh
+npm --prefix frontend ci
+npm --prefix frontend run dev
+```
+
+Vite serves the app at `http://localhost:5173` by default and proxies `/api` and `/socket.io` to the backend on port `4000`.
+
+## Pages and behavior
+
+- `/` — public landing page with responsive navigation, feature sections, Storyset artwork, smooth anchor scrolling, and signup/sign-in links.
+- `/login` — sign-in and email-based account recovery.
+- `/signup` — account registration and email OTP verification.
+- `/reset-password` — new-password form after a valid recovery OTP has been verified.
+- `/credits` — Storyset artwork attribution.
+
+Recovery verifies the emailed code before navigating to the new-password page. A short-lived reset token is held in session storage for that flow and removed after successful password reset.
+
+## Tests
+
+Frontend tests live separately from page source under `src/test/`:
+
+```text
+src/test/
+├── setup.ts
+└── pages/
+    ├── AuthPage.test.tsx
+    ├── CreditsPage.test.tsx
+    ├── DocumentAuditDialog.test.tsx
+    └── LandingPage.test.tsx
+```
+
+Run the frontend suite and production typecheck/build from the repository root:
+
+```sh
+npm --prefix frontend test
+npm --prefix frontend run build
+```
+
+The production build runs TypeScript validation before Vite creates `dist/`.

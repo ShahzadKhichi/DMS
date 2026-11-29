@@ -1,10 +1,10 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { api } from '../api/client';
-import type { AuditRecord, Document } from '../types';
-import { DocumentAuditDialog } from './DocumentAuditDialog';
+import { api } from '../../api/client';
+import type { AuditRecord, Document } from '../../types';
+import { DocumentAuditDialog } from '../../pages/DocumentAuditDialog';
 
-vi.mock('../api/client', () => ({
+vi.mock('../../api/client', () => ({
   api: {
     documentAudit: vi.fn(),
   },

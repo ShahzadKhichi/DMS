@@ -1,7 +1,8 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AuthPage } from './AuthPage';
+import { AuthPage } from '../../pages/AuthPage';
+import { ResetPasswordPage } from '../../pages/ResetPasswordPage';
 
 const auth = vi.hoisted(() => ({
   signIn: vi.fn(),
@@ -11,11 +12,15 @@ const auth = vi.hoisted(() => ({
 
 const api = vi.hoisted(() => ({
   requestPasswordReset: vi.fn(),
+  verifyPasswordReset: vi.fn(),
   resetPassword: vi.fn(),
 }));
 
-vi.mock('../context/AuthContext', () => ({ useAuth: () => auth }));
-vi.mock('../api/client', () => ({ api }));
+vi.mock('../../context/AuthContext', () => ({ useAuth: () => auth }));
+vi.mock('../../api/client', () => ({
+  api,
+  PASSWORD_RESET_SESSION_KEY: 'test-reset-token-key',
+}));
 
 describe('AuthPage verification and recovery flows', () => {
   beforeEach(() => {
@@ -46,12 +51,20 @@ describe('AuthPage verification and recovery flows', () => {
     await waitFor(() => expect(auth.verifySignUp).toHaveBeenCalledWith('new@example.com', '123456'));
   });
 
-  it('requests a password-reset OTP and submits the new password', async () => {
+  it('verifies a password-reset OTP before routing to the new-password page', async () => {
     api.requestPasswordReset.mockResolvedValue({
       message: 'If an account exists for that email, a password reset code has been sent.',
     });
+    api.verifyPasswordReset.mockResolvedValue({ resetToken: 'one-time-reset-token' });
     api.resetPassword.mockResolvedValue(undefined);
-    render(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><AuthPage /></MemoryRouter>);
+    render(
+      <MemoryRouter initialEntries={['/login']} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <Routes>
+          <Route path="/login" element={<AuthPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
 
     fireEvent.click(screen.getByRole('button', { name: 'Forgot password?' }));
     await screen.findByRole('button', { name: 'Send reset code' });
@@ -63,15 +76,18 @@ describe('AuthPage verification and recovery flows', () => {
 
     await screen.findByLabelText(/verification code/i);
     fireEvent.change(screen.getByLabelText(/verification code/i), { target: { value: '654321' } });
-    fireEvent.change(screen.getByLabelText(/new password/i), { target: { value: 'BetterPassword123' } });
-    fireEvent.click(screen.getByRole('button', { name: /reset password/i }));
+    fireEvent.click(screen.getByRole('button', { name: /verify code/i }));
 
     await waitFor(() => {
-      expect(api.resetPassword).toHaveBeenCalledWith(
-        'user@example.com',
-        '654321',
-        'BetterPassword123',
-      );
+      expect(api.verifyPasswordReset).toHaveBeenCalledWith('user@example.com', '654321');
     });
+    expect(await screen.findByRole('heading', { name: 'Choose a new password' })).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('New password'), { target: { value: 'BetterPassword123' } });
+    fireEvent.change(screen.getByLabelText('Confirm new password'), { target: { value: 'BetterPassword123' } });
+    fireEvent.click(screen.getByRole('button', { name: /save new password/i }));
+
+    await waitFor(() => expect(api.resetPassword).toHaveBeenCalledWith('one-time-reset-token', 'BetterPassword123'));
+    expect(await screen.findByRole('heading', { name: 'Welcome back' })).toBeInTheDocument();
   });
 });

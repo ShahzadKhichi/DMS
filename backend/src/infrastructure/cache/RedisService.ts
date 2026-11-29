@@ -9,6 +9,11 @@ export class RedisService {
     return this.client.get(key);
   }
 
+  async getAndDelete(key: string): Promise<string | null> {
+    const value = await this.client.call('GETDEL', key);
+    return typeof value === 'string' ? value : null;
+  }
+
   async set(key: string, value: string, ttlSeconds: number): Promise<void> {
     await this.client.set(key, value, 'EX', ttlSeconds);
   }

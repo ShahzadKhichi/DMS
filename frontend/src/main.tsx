@@ -8,6 +8,7 @@ import { DashboardPage } from './pages/DashboardPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { CreditsPage } from './pages/CreditsPage';
 import { LandingPage } from './pages/LandingPage';
+import { ResetPasswordPage } from './pages/ResetPasswordPage';
 import './styles/index.css';
 
 function App() {
@@ -21,6 +22,7 @@ function App() {
       <Route path="/" element={user ? <DashboardPage /> : <LandingPage />} />
       <Route path="/login" element={user ? <DashboardPage /> : <AuthPage initialFlow="login" />} />
       <Route path="/signup" element={user ? <DashboardPage /> : <AuthPage initialFlow="register" />} />
+      <Route path="/reset-password" element={user ? <DashboardPage /> : <ResetPasswordPage />} />
       <Route path="/dashboard" element={user ? <DashboardPage /> : <AuthPage />} />
       <Route path="*" element={<NotFoundPage />} />
     </Routes>

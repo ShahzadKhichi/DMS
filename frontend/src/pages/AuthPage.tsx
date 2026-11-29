@@ -1,22 +1,28 @@
 import { useState, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowLeft, ArrowRight, Eye, EyeOff, Fingerprint, LockKeyhole, ShieldCheck } from 'lucide-react';
-import { api } from '../api/client';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { api, PASSWORD_RESET_SESSION_KEY } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 
-type AuthFlow = 'login' | 'register' | 'verify-signup' | 'forgot' | 'reset-password';
+type AuthFlow = 'login' | 'register' | 'verify-signup' | 'forgot' | 'verify-reset';
 
 export function AuthPage({ initialFlow = 'login' }: { initialFlow?: 'login' | 'register' }) {
   const { signIn, startSignUp, verifySignUp } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
   const [flow, setFlow] = useState<AuthFlow>(initialFlow);
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState('');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
-  const [newPassword, setNewPassword] = useState('');
   const [error, setError] = useState('');
-  const [info, setInfo] = useState('');
+  const [info, setInfo] = useState(
+    new URLSearchParams(location.search).has('passwordReset')
+      ? 'Your password has been reset. Sign in with your new password.'
+      : '',
+  );
   const [busy, setBusy] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -35,14 +41,12 @@ export function AuthPage({ initialFlow = 'login' }: { initialFlow?: 'login' | 'r
       } else if (flow === 'forgot') {
         const result = await api.requestPasswordReset(email);
         setInfo(result.message);
-        setFlow('reset-password');
-      } else {
-        await api.resetPassword(email, code, newPassword);
-        setPassword('');
+        setFlow('verify-reset');
+      } else if (flow === 'verify-reset') {
+        const result = await api.verifyPasswordReset(email, code);
+        sessionStorage.setItem(PASSWORD_RESET_SESSION_KEY, result.resetToken);
         setCode('');
-        setNewPassword('');
-        setInfo('Your password has been reset. You can now sign in.');
-        setFlow('login');
+        navigate('/reset-password');
       }
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Something went wrong. Please try again.');
@@ -56,14 +60,14 @@ export function AuthPage({ initialFlow = 'login' }: { initialFlow?: 'login' | 'r
     register: 'Create your account',
     'verify-signup': 'Check your email',
     forgot: 'Forgot your password?',
-    'reset-password': 'Reset your password',
+    'verify-reset': 'Verify your email',
   }[flow];
   const subtitle = {
     login: 'Sign in to your private document workspace.',
     register: 'Start protecting your documents in a few steps.',
     'verify-signup': `Enter the six-digit code sent to ${email}.`,
     forgot: 'Enter your email and we’ll send a reset code if an account exists.',
-    'reset-password': 'Enter the code from your email and choose a new password.',
+    'verify-reset': `Enter the six-digit code sent to ${email} to continue resetting your password.`,
   }[flow];
   return (
     <motion.main
@@ -144,7 +148,7 @@ export function AuthPage({ initialFlow = 'login' }: { initialFlow?: 'login' | 'r
                     <input required minLength={3} maxLength={32} pattern="[A-Za-z0-9_]+" autoComplete="username" value={username} onChange={(event) => setUsername(event.target.value)} className="input-field mt-2" placeholder="Choose a username" />
                   </label>
                 )}
-                {(flow === 'verify-signup' || flow === 'reset-password') && (
+                {(flow === 'verify-signup' || flow === 'verify-reset') && (
                   <label className="block text-sm font-medium text-slate-700">
                     Verification code
                     <input required inputMode="numeric" autoComplete="one-time-code" maxLength={6} pattern="[0-9]{6}" value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))} className="input-field mt-2 tracking-[.25em]" placeholder="6-digit code" />
@@ -168,15 +172,9 @@ export function AuthPage({ initialFlow = 'login' }: { initialFlow?: 'login' | 'r
                     </span>
                   </div>
                 )}
-                {flow === 'reset-password' && (
-                  <label className="block text-sm font-medium text-slate-700">
-                    New password
-                    <input required minLength={10} type={showPassword ? 'text' : 'password'} autoComplete="new-password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} className="input-field mt-2" placeholder="At least 10 characters" />
-                  </label>
-                )}
                 {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
                 <button disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-xl bg-forest-900 px-4 py-3.5 text-sm font-semibold text-white shadow-sm transition hover:bg-forest-800 disabled:cursor-not-allowed disabled:opacity-60">
-                  {busy ? 'Please wait…' : flow === 'login' ? 'Sign in' : flow === 'register' ? 'Create secure account' : flow === 'verify-signup' ? 'Verify email' : flow === 'forgot' ? 'Send reset code' : 'Reset password'}
+                  {busy ? 'Please wait…' : flow === 'login' ? 'Sign in' : flow === 'register' ? 'Create secure account' : flow === 'verify-signup' ? 'Verify email' : flow === 'forgot' ? 'Send reset code' : 'Verify code'}
                   {!busy && <ArrowRight size={16} />}
                 </button>
               </form>

@@ -10,12 +10,14 @@ import type {
 } from '../types';
 
 const API_URL = '/api';
+export const PASSWORD_RESET_SESSION_KEY = 'securevault_password_reset_token';
 let accessToken: string | null = localStorage.getItem('securevault_access_token');
 const authEndpointsWithoutRefresh = new Set([
   '/auth/login',
   '/auth/register',
   '/auth/register/verify',
   '/auth/password/forgot',
+  '/auth/password/verify',
   '/auth/password/reset',
   '/auth/refresh',
 ]);
@@ -86,10 +88,15 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ email }),
     }),
-  resetPassword: (email: string, code: string, newPassword: string) =>
+  verifyPasswordReset: (email: string, code: string) =>
+    request<{ resetToken: string }>('/auth/password/verify', {
+      method: 'POST',
+      body: JSON.stringify({ email, code }),
+    }),
+  resetPassword: (resetToken: string, newPassword: string) =>
     request<void>('/auth/password/reset', {
       method: 'POST',
-      body: JSON.stringify({ email, code, newPassword }),
+      body: JSON.stringify({ resetToken, newPassword }),
     }),
   me: () => request<{ user: User }>('/auth/me'),
   logout: () => request<void>('/auth/logout', { method: 'POST' }),

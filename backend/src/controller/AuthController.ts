@@ -6,6 +6,7 @@ import {
   loginSchema,
   registerSchema,
   resetPasswordSchema,
+  verifyPasswordResetSchema,
   verifyRegistrationSchema,
 } from '../validators/schemas';
 import { AuthService } from '../services/AuthService';
@@ -56,6 +57,12 @@ export class AuthController {
     res.status(202).json({
       message: 'If an account exists for that email, a password reset code has been sent.',
     });
+  });
+
+  verifyPasswordReset = asyncHandler(async (req: Request, res: Response) => {
+    const input = parseWithSchema(verifyPasswordResetSchema, req.body);
+    const result = await this.authService.verifyPasswordReset(input, getRequestContext(req));
+    res.json(result);
   });
 
   resetPassword = asyncHandler(async (req: Request, res: Response) => {

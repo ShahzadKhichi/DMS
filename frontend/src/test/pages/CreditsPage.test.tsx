@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
-import { CreditsPage } from './CreditsPage';
+import { CreditsPage } from '../../pages/CreditsPage';
 
 describe('CreditsPage', () => {
   it('provides attribution and source links for the Storyset illustrations', () => {
