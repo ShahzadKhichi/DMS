@@ -1,3 +1,17 @@
+FROM node:22-bookworm-slim AS development
+
+ENV NODE_ENV=development
+ENV PORT=4000
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY tsconfig.json ./
+RUN mkdir -p /app/storage/documents && chown -R node:node /app
+
+USER node
+EXPOSE 4000
+CMD ["npm", "run", "dev"]
+
 FROM node:22-bookworm-slim AS build
 
 WORKDIR /app

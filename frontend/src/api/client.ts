@@ -12,6 +12,7 @@ import type {
 const API_URL = '/api';
 let accessToken: string | null = null;
 let sessionRefresh: Promise<{ user: User; accessToken: string }> | null = null;
+let sessionExpiredHandler: (() => void) | null = null;
 localStorage.removeItem('securevault_access_token');
 const authEndpointsWithoutRefresh = new Set([
   '/auth/login',
@@ -28,7 +29,24 @@ export function setAccessToken(token: string | null): void {
   localStorage.removeItem('securevault_access_token');
 }
 
-async function request<T>(path: string, init: RequestInit = {}, retry = true): Promise<T> {
+export function setSessionExpiredHandler(handler: (() => void) | null): void {
+  sessionExpiredHandler = handler;
+}
+
+function refreshSession(): Promise<{ user: User; accessToken: string }> {
+  if (!sessionRefresh) {
+    sessionRefresh = request<{ user: User; accessToken: string }>(
+      '/auth/refresh',
+      { method: 'POST' },
+      false,
+    ).finally(() => {
+      sessionRefresh = null;
+    });
+  }
+  return sessionRefresh;
+}
+
+async function fetchWithSession(path: string, init: RequestInit = {}, retry = true): Promise<Response> {
   const headers = new Headers(init.headers);
   if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`);
   if (init.body && !(init.body instanceof FormData)) headers.set('Content-Type', 'application/json');
@@ -40,22 +58,41 @@ async function request<T>(path: string, init: RequestInit = {}, retry = true): P
   });
 
   if (response.status === 401 && retry && !authEndpointsWithoutRefresh.has(path)) {
-    const refreshed = await request<{ accessToken: string }>('/auth/refresh', { method: 'POST' }, false);
+    let refreshed: { user: User; accessToken: string };
+    try {
+      refreshed = await refreshSession();
+    } catch (reason) {
+      if (reason instanceof Error && 'status' in reason && reason.status === 401) {
+        setAccessToken(null);
+        sessionExpiredHandler?.();
+      }
+      throw reason;
+    }
     setAccessToken(refreshed.accessToken);
-    return request<T>(path, init, false);
+    return fetchWithSession(path, init, false);
   }
 
+  return response;
+}
+
+async function responseError(response: Response, action: string): Promise<ApiError> {
+  let message = `${action} (${response.status})`;
+  try {
+    const body = await response.json() as { error?: { message?: string } };
+    message = body.error?.message ?? message;
+  } catch {
+    // Keep the HTTP status as the actionable fallback when the response isn't JSON.
+  }
+  const error = new Error(message) as ApiError;
+  error.status = response.status;
+  return error;
+}
+
+async function request<T>(path: string, init: RequestInit = {}, retry = true): Promise<T> {
+  const response = await fetchWithSession(path, init, retry);
+
   if (!response.ok) {
-    let message = `Request failed (${response.status})`;
-    try {
-      const body = await response.json() as { error?: { message?: string } };
-      message = body.error?.message ?? message;
-    } catch {
-      // Keep the HTTP status as the actionable fallback when the response isn't JSON.
-    }
-    const error = new Error(message) as ApiError;
-    error.status = response.status;
-    throw error;
+    throw await responseError(response, 'Request failed');
   }
 
   if (response.status === 204) return undefined as T;
@@ -63,18 +100,7 @@ async function request<T>(path: string, init: RequestInit = {}, retry = true): P
 }
 
 export const api = {
-  refreshSession: () => {
-    if (!sessionRefresh) {
-      sessionRefresh = request<{ user: User; accessToken: string }>(
-        '/auth/refresh',
-        { method: 'POST' },
-        false,
-      ).finally(() => {
-        sessionRefresh = null;
-      });
-    }
-    return sessionRefresh;
-  },
+  refreshSession,
   async login(email: string, password: string) {
     return request<{ user: User; accessToken: string }>('/auth/login', {
       method: 'POST',
@@ -122,13 +148,9 @@ export const api = {
     });
   },
   download: async (id: string, filename: string) => {
-    const response = await fetch(`${API_URL}/documents/${id}/download`, {
-      headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
-      credentials: 'include',
-    });
+    const response = await fetchWithSession(`/documents/${id}/download`);
     if (!response.ok) {
-      const body = await response.json().catch(() => null) as { error?: { message?: string } } | null;
-      throw new Error(body?.error?.message ?? `Download failed (${response.status})`);
+      throw await responseError(response, 'Download failed');
     }
     const blob = await response.blob();
     const url = URL.createObjectURL(blob);

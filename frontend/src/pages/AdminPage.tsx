@@ -42,7 +42,7 @@ function Pagination({
   );
 }
 
-export function AdminPage({ onBack, onSignOut }: { onBack(): void; onSignOut(): void }) {
+export function AdminPage({ onBack, onSignOut }: { onBack(): void; onSignOut(): Promise<void> }) {
   const { user } = useAuth();
   const [tab, setTab] = useState<AdminTab>('users');
   const [stats, setStats] = useState<AdminStats | null>(null);
@@ -152,6 +152,14 @@ export function AdminPage({ onBack, onSignOut }: { onBack(): void; onSignOut(): 
     setEventTypeFilter(eventTypeInput.trim());
   }
 
+  async function handleSignOut() {
+    try {
+      await onSignOut();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Could not sign out. Please try again.');
+    }
+  }
+
   return (
     <motion.div
       className="min-h-screen bg-[#f7f8fa] text-[#202923]"
@@ -166,7 +174,8 @@ export function AdminPage({ onBack, onSignOut }: { onBack(): void; onSignOut(): 
         </div>
         <div className="flex items-center gap-3">
           <button onClick={onBack} className="rounded-xl border border-slate-200 px-3.5 py-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 sm:text-sm">Back to documents</button>
-          <button onClick={onSignOut} className="grid h-9 w-9 place-items-center rounded-full bg-[#e7efdc] text-xs font-bold uppercase text-[#38542a]" aria-label="Sign out">{user?.username.slice(0, 2)}</button>
+          <span className="hidden text-sm font-medium text-slate-600 sm:inline">{user?.username}</span>
+          <button onClick={() => void handleSignOut()} className="rounded-xl border border-slate-200 px-3.5 py-2.5 text-xs font-semibold text-slate-600 transition hover:border-red-200 hover:bg-red-50 hover:text-red-700 sm:text-sm">Sign out</button>
         </div>
       </header>
 

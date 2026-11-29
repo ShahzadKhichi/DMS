@@ -29,17 +29,28 @@ docker compose logs -f frontend
 
 The frontend and API are exposed as one same-origin application; the backend port is not published to the host.
 
+For frontend/backend hot reload in containers, start the development overlay instead:
+
+```sh
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build -d
+docker compose -f docker-compose.yml -f docker-compose.dev.yml logs -f frontend
+```
+
+Vite runs on the published frontend port with HMR, proxies API and Socket.IO requests to the backend service, and watches bind-mounted `frontend/src` and `frontend/public`. Frontend dependencies live in a named volume. The overlay is for development; the base Compose file continues to serve the production-built SPA with Nginx.
+
 ## Pages and behavior
 
 - `/` — public landing page with responsive navigation, feature sections, Storyset artwork, smooth anchor scrolling, and signup/sign-in links.
 - `/login` — sign-in and email-based account recovery.
 - `/signup` — account registration and email OTP verification.
 - `/reset-password` — new-password form after a valid recovery OTP has been verified.
+- `/dashboard` — private workspace; visitors without a session are redirected to sign in.
+- `/admin` — administrator console; members are redirected to the workspace.
 - `/credits` — Storyset artwork attribution.
 
-Recovery verifies the emailed code before navigating to the new-password page. The API sets the short-lived reset authorization as an HttpOnly, SameSite=Strict cookie; the browser JavaScript never receives or stores the raw token.
+Authenticated users are routed to `/dashboard` from the home, sign-in, and signup URLs. The account control opens a profile menu; sign-out is an explicit action. Recovery verifies the emailed code before navigating to the new-password page. The API sets the short-lived reset authorization as an HttpOnly, SameSite=Strict cookie; the browser JavaScript never receives or stores the raw token.
 
-Access tokens are held in memory only. On page reload, the frontend requests a fresh access token through the HttpOnly refresh cookie, instead of persisting bearer credentials in `localStorage`.
+Access tokens are held in memory only. On page reload, the frontend requests a fresh access token through the HttpOnly refresh cookie, instead of persisting bearer credentials in `localStorage`. Protected API calls attach the bearer token, retry once after refresh, and clear the client session if the refresh session is rejected. Backend middleware independently authorizes every protected request.
 
 ## Tests
 
@@ -48,6 +59,7 @@ Frontend tests live separately from page source under `src/test/`:
 ```text
 src/test/
 ├── setup.ts
+├── ProtectedRoute.test.tsx
 ├── api/
 ├── context/
 └── pages/

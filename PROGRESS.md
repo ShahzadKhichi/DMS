@@ -17,6 +17,7 @@ SecureVault DMS is a full-stack document management app. The frontend is React, 
 - Gave each login, registration, signup-OTP, recovery-request, and recovery-OTP stage its own left-panel message, color treatment, and illustration while keeping the password-reset screen visually distinct.
 - Adjusted the landing headline for medium-width layouts and improved the minimum responsive viewport.
 - Expanded the public landing page with responsive navigation, feature and security explanations, workflow steps, calls to action, and a full footer.
+- Added animated, accessible FAQ disclosures and clearer navigation to the landing page.
 - Added smooth in-page scrolling with reduced-motion support.
 - Added fail-fast production configuration checks for development secrets, credentials, SMTP, database password, and HTTPS origins; reverse-proxy trust now defaults to zero hops and is configurable.
 - Kept access tokens in memory, clear legacy local-storage tokens, and restore browser sessions using the HttpOnly refresh cookie.
@@ -24,16 +25,22 @@ SecureVault DMS is a full-stack document management app. The frontend is React, 
 - Added mobile workspace scope navigation and replaced misleading storage/security UI claims with accurate at-rest encryption labels.
 - Moved frontend tests under `frontend/src/test/`, separate from page source.
 - Added full-stack Docker Compose services for the Nginx frontend, non-root Node API, PostgreSQL, and Redis with readiness checks and persistent data volumes.
+- Added a Compose development overlay with frontend/backend source bind mounts, isolated dependency volumes, Vite HMR, and `tsx watch`.
+- Added explicit authenticated and admin-only frontend routes; authenticated users now leave login/signup URLs for `/dashboard`, while guest access to private routes redirects to sign in.
+- Changed the account avatar into a keyboard-accessible profile menu with explicit sign-out actions and error feedback.
+- Centralized authenticated fetch/retry handling so protected downloads also refresh expired tokens; rejected refresh sessions clear the frontend user state.
+- Added backend integration assertions for unauthenticated document/admin requests and kept admin/document authorization enforced server-side.
 - Added root, backend, and frontend setup/documentation guides.
 
 ## Validation status
 
-- Frontend tests passed: 8 test files, 14 tests. All tests are under `frontend/src/test/`.
+- Frontend tests passed: 9 test files, 24 tests. All tests are under `frontend/src/test/`.
 - Frontend TypeScript validation and Vite production build passed.
 - Backend production build and typecheck passed.
-- Backend unit tests passed: 8 suites, 38 tests.
-- Docker Compose built and started all four services; PostgreSQL, Redis, API readiness, and Nginx health checks passed. The frontend and proxied API health endpoints responded successfully.
-- Backend auth integration tests ran against the Compose services: 3 passed; 2 hit the shared per-IP auth rate limit in the Jest suite and returned `429` where the tests expected validation/login responses.
+- Backend tests passed: 15 suites, 56 unit/integration/security tests. Authorization checks include anonymous `401` for document/admin APIs and non-admin `403` for admin APIs.
+- The authentication rate limit remains 30 attempts per 15 minutes outside tests; the Jest environment uses a higher per-IP limit to keep multi-flow integration tests isolated from one another.
+- Production and development Compose configurations validate. The development stack is running with all four services healthy; API readiness works through Vite, source bind mounts are present, and a live browser check confirmed frontend HMR. The backend runs `tsx watch` against its bind-mounted source.
+- Browser flow checks confirmed sign-in lands at `/dashboard`, the account control opens without signing out, explicit sign-out returns to `/login`, and mobile FAQ navigation/scrolling works without horizontal overflow.
 
 ## Local development
 

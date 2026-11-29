@@ -6,10 +6,10 @@ import {
   FolderOpen, HardDrive, LockKeyhole, LogOut, MoreHorizontal, Plus, Search,
   Share2, ShieldCheck, ShieldX, Trash2, UploadCloud, Users, X,
 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import type { Document, Share } from '../types';
-import { AdminPage } from './AdminPage';
 import { DocumentAuditDialog } from './DocumentAuditDialog';
 
 type Scope = 'all' | 'owned' | 'shared';
@@ -44,13 +44,14 @@ function DocumentIcon({ filename }: { filename: string }) {
 
 export function DashboardPage() {
   const { user, signOut } = useAuth();
-  const [adminView, setAdminView] = useState(false);
+  const navigate = useNavigate();
   const [scope, setScope] = useState<Scope>('all');
   const [documents, setDocuments] = useState<Document[]>([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState<Toast>(null);
   const [modal, setModal] = useState<'upload' | 'share' | 'rename' | 'audit' | null>(null);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [activeDocument, setActiveDocument] = useState<Document | null>(null);
   const [menuDocumentId, setMenuDocumentId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -59,6 +60,8 @@ export function DashboardPage() {
   const [shares, setShares] = useState<Share[]>([]);
   const [renameTitle, setRenameTitle] = useState('');
   const fileInput = useRef<HTMLInputElement>(null);
+  const accountMenuRef = useRef<HTMLDivElement>(null);
+  const accountMenuTriggerRef = useRef<HTMLButtonElement>(null);
 
   const loadDocuments = useCallback(async () => {
     setLoading(true);
@@ -73,13 +76,35 @@ export function DashboardPage() {
   }, [scope]);
 
   useEffect(() => {
-    if (!adminView) void loadDocuments();
-  }, [adminView, loadDocuments]);
+    void loadDocuments();
+  }, [loadDocuments]);
   useEffect(() => {
     if (!toast) return;
     const timer = window.setTimeout(() => setToast(null), 4200);
     return () => window.clearTimeout(timer);
   }, [toast]);
+  useEffect(() => {
+    if (!accountMenuOpen) return;
+
+    const closeOnOutsideClick = (event: PointerEvent) => {
+      if (event.target instanceof Node && !accountMenuRef.current?.contains(event.target)) {
+        setAccountMenuOpen(false);
+      }
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setAccountMenuOpen(false);
+        accountMenuTriggerRef.current?.focus();
+      }
+    };
+
+    document.addEventListener('pointerdown', closeOnOutsideClick);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutsideClick);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [accountMenuOpen]);
 
   const filteredDocuments = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -197,15 +222,22 @@ export function DashboardPage() {
     }
   }
 
+  async function handleSignOut() {
+    try {
+      await signOut();
+    } catch (reason) {
+      setToast({
+        text: reason instanceof Error ? reason.message : 'Could not sign out. Please try again.',
+        tone: 'error',
+      });
+    }
+  }
+
   const navItems: { value: Scope; label: string; icon: typeof FolderOpen }[] = [
     { value: 'all', label: 'All documents', icon: FolderOpen },
     { value: 'owned', label: 'My documents', icon: FolderClosed },
     { value: 'shared', label: 'Shared with me', icon: Users },
   ];
-
-  if (adminView && user?.role === 'admin') {
-    return <AdminPage onBack={() => setAdminView(false)} onSignOut={() => { void signOut(); }} />;
-  }
 
   return (
     <motion.div
@@ -232,7 +264,7 @@ export function DashboardPage() {
           {user?.role === 'admin' && (
             <>
               <p className="mb-3 mt-9 px-3 text-[10px] font-bold uppercase tracking-[.16em] text-slate-400">Administration</p>
-              <button onClick={() => setAdminView(true)} className="nav-item text-slate-500"><ShieldCheck size={17} strokeWidth={1.8} /><span>Admin console</span></button>
+              <button onClick={() => navigate('/admin')} className="nav-item text-slate-500"><ShieldCheck size={17} strokeWidth={1.8} /><span>Admin console</span></button>
             </>
           )}
         </div>
@@ -242,7 +274,7 @@ export function DashboardPage() {
             <p className="text-[11px] text-slate-500">{formatBytes(usedSpace)} used</p>
             <p className="mt-1 text-[11px] text-slate-500">AES-256 encrypted at rest</p>
           </div>
-          <button onClick={() => void signOut()} className="mt-4 flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-slate-500 transition hover:bg-slate-50 hover:text-slate-800">
+          <button onClick={() => void handleSignOut()} className="mt-4 flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-slate-500 transition hover:bg-slate-50 hover:text-slate-800">
             <LogOut size={17} /> Sign out
           </button>
         </div>
@@ -259,11 +291,41 @@ export function DashboardPage() {
               <Plus size={16} /><span className="hidden sm:inline">Upload document</span><span className="sm:hidden">Upload</span>
             </button>
             <div className="hidden h-9 w-px bg-slate-200 sm:block" />
-            <button onClick={() => void signOut()} className="flex items-center gap-2 rounded-xl p-1.5 pr-2 text-left transition hover:bg-slate-50">
-              <span className="grid h-9 w-9 place-items-center rounded-full bg-[#e7efdc] text-xs font-bold uppercase text-[#38542a]">{user?.username.slice(0, 2)}</span>
-              <span className="hidden max-w-32 sm:block"><span className="block truncate text-xs font-semibold">{user?.username}</span><span className="block text-[10px] capitalize text-slate-400">{user?.role}</span></span>
-              <ChevronDown size={14} className="hidden text-slate-400 sm:block" />
-            </button>
+            <div ref={accountMenuRef} className="relative">
+              <button
+                ref={accountMenuTriggerRef}
+                type="button"
+                aria-label={`Account menu for ${user?.username ?? 'current user'}`}
+                aria-expanded={accountMenuOpen}
+                aria-controls="account-menu"
+                onClick={() => setAccountMenuOpen((open) => !open)}
+                className="flex items-center gap-2 rounded-xl p-1.5 pr-2 text-left transition hover:bg-slate-50"
+              >
+                <span className="grid h-9 w-9 place-items-center rounded-full bg-[#e7efdc] text-xs font-bold uppercase text-[#38542a]">{user?.username.slice(0, 2)}</span>
+                <span className="hidden max-w-32 sm:block"><span className="block truncate text-xs font-semibold">{user?.username}</span><span className="block text-[10px] capitalize text-slate-400">{user?.role}</span></span>
+                <ChevronDown size={14} className={`hidden text-slate-400 transition-transform sm:block ${accountMenuOpen ? 'rotate-180' : ''}`} />
+              </button>
+              {accountMenuOpen && (
+                <div id="account-menu" role="group" aria-label="Account details" className="absolute right-0 top-full z-30 mt-2 w-64 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl">
+                  <div className="border-b border-slate-100 px-3 py-2.5">
+                    <p className="truncate text-sm font-semibold text-slate-800">{user?.username}</p>
+                    <p className="mt-1 truncate text-xs text-slate-500">{user?.email}</p>
+                    <p className="mt-2 text-[10px] font-semibold uppercase tracking-wide text-[#628442]">{user?.role} account</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAccountMenuOpen(false);
+                      void handleSignOut();
+                    }}
+                    className="mt-1 flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-slate-600 transition hover:bg-red-50 hover:text-red-700"
+                  >
+                    <LogOut size={15} />
+                    Sign out
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </header>
 
@@ -290,6 +352,16 @@ export function DashboardPage() {
               )}
             </button>
           ))}
+          {user?.role === 'admin' && (
+            <button
+              type="button"
+              onClick={() => navigate('/admin')}
+              className="inline-flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-slate-500 transition hover:bg-slate-50 hover:text-slate-700"
+            >
+              <ShieldCheck size={15} />
+              Admin
+            </button>
+          )}
         </nav>
 
         <div className="mx-auto max-w-[1440px] px-5 pb-12 pt-8 md:px-9 md:pt-10">

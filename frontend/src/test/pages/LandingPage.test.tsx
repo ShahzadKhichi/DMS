@@ -20,6 +20,10 @@ describe('LandingPage', () => {
     expect(screen.getByRole('navigation', { name: 'Footer navigation' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: /security that feels simple/i })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: /ready when you are/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /questions, answered/i })).toBeInTheDocument();
+    expect(within(screen.getByRole('navigation', { name: 'Main navigation' }))
+      .getByRole('link', { name: 'FAQ' })).toHaveAttribute('href', '#faq');
+    expect(screen.getByText(/recovery sessions expire automatically/i)).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Secure digital infrastructure' })).toHaveAttribute(
       'src',
       '/illustrations/storyset-server.svg',

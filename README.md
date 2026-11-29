@@ -9,7 +9,7 @@ SecureVault is a document-management application with a React and Tailwind CSS f
 - Authenticated document upload, download, rename, delete, and integrity verification.
 - Viewer/editor sharing with revocation.
 - Audit history for document activity and administrative audit-chain verification.
-- Role-aware administration, rate limits, refresh-token sessions, and request idempotency.
+- Session-guarded workspace routes, role-aware administration, server-side API authorization, rate limits, refresh-token sessions, and request idempotency.
 - Forest & Lime themed responsive UI, Framer Motion effects, and Storyset illustrations.
 
 ## Repository layout
@@ -17,13 +17,14 @@ SecureVault is a document-management application with a React and Tailwind CSS f
 ```text
 backend/     Express API, TypeORM entities and migrations, services, and tests
 frontend/    React, TypeScript, Tailwind CSS, UI pages, and frontend tests
-docker-compose.yml  Full-stack frontend, API, PostgreSQL, and Redis services
+docker-compose.yml      Full-stack production-style frontend, API, PostgreSQL, and Redis
+docker-compose.dev.yml  Hot-reload development overlay with source bind mounts
 PROGRESS.md  Project implementation and verification summary
 ```
 
 ## Requirements
 
-- Docker Engine with the Compose plugin for the containerized stack.
+- Docker Engine with Docker Compose v2.24 or newer for the containerized stack and development overlay.
 - Node.js 20 or newer and npm for running the frontend/backend directly.
 
 ## Run the full stack with Docker Compose
@@ -53,7 +54,24 @@ docker compose down
 
 `docker compose down` preserves the named database, Redis, and document-storage volumes. Keep both `.env` files out of version control. The checked-in database password is for local development only; production deployments must configure unique secrets, use an HTTPS `CORS_ORIGIN`, and terminate TLS at a trusted proxy.
 
-## Run services locally for development
+## Containerized development with hot reload
+
+Use the development overlay when changing frontend or backend code:
+
+```sh
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build -d
+docker compose -f docker-compose.yml -f docker-compose.dev.yml logs -f frontend backend
+```
+
+Open [http://localhost:8080](http://localhost:8080). The overlay bind-mounts frontend source/assets and backend source into their containers, runs Vite HMR and the `tsx watch` API, and keeps dependencies in separate named volumes. Stop this stack with the same two Compose files:
+
+```sh
+docker compose -f docker-compose.yml -f docker-compose.dev.yml down
+```
+
+The base Compose file remains the production-style Nginx/static build. Use `docker compose up --build -d` to return to it after stopping the development overlay.
+
+## Run services locally without Docker
 
 Start only the supporting data services:
 

@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { api, setAccessToken } from '../api/client';
+import { api, setAccessToken, setSessionExpiredHandler } from '../api/client';
 import type { User } from '../types';
 
 interface AuthContextValue {
@@ -19,6 +19,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let active = true;
+    setSessionExpiredHandler(() => {
+      if (active) {
+        setAccessToken(null);
+        setUser(null);
+      }
+    });
     const restore = async () => {
       try {
         const result = await api.refreshSession();
@@ -33,7 +39,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     };
     void restore();
-    return () => { active = false; };
+    return () => {
+      active = false;
+      setSessionExpiredHandler(null);
+    };
   }, []);
 
   const establishSession = useCallback(async (action: Promise<{ user: User; accessToken: string }>) => {
@@ -55,12 +64,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   ), [establishSession]);
 
   const signOut = useCallback(async () => {
-    try {
-      await api.logout();
-    } finally {
-      setAccessToken(null);
-      setUser(null);
-    }
+    await api.logout();
+    setAccessToken(null);
+    setUser(null);
   }, []);
 
   const value = useMemo(

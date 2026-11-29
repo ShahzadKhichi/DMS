@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import {
   ArrowRight,
   Check,
+  ChevronDown,
   FileClock,
   Fingerprint,
   FolderLock,
@@ -58,6 +59,25 @@ const steps = [
   },
 ];
 
+const questions = [
+  {
+    question: 'How do I get started?',
+    answer: 'Create an account and confirm your email with the one-time code sent during signup.',
+  },
+  {
+    question: 'Can I change or revoke shared access?',
+    answer: 'Document owners can review sharing permissions and remove access when it is no longer needed.',
+  },
+  {
+    question: 'What if I forget my password?',
+    answer: 'Request an email code, verify it, then choose a new password. Recovery sessions expire automatically.',
+  },
+  {
+    question: 'Can I review document activity?',
+    answer: 'Open a document’s activity history to review recorded changes and integrity checks.',
+  },
+];
+
 function Brand() {
   return (
     <Link to="/" className="flex items-center gap-3" aria-label="SecureVault home">
@@ -81,6 +101,7 @@ export function LandingPage() {
             <a href="#features" className="text-sm font-medium text-slate-600 transition hover:text-forest-900">Features</a>
             <a href="#how-it-works" className="text-sm font-medium text-slate-600 transition hover:text-forest-900">How it works</a>
             <a href="#security" className="text-sm font-medium text-slate-600 transition hover:text-forest-900">Security</a>
+            <a href="#faq" className="text-sm font-medium text-slate-600 transition hover:text-forest-900">FAQ</a>
           </nav>
           <nav aria-label="Account navigation" className="flex items-center gap-2 sm:gap-3">
             <button
@@ -112,6 +133,7 @@ export function LandingPage() {
             ['Features', '#features'],
             ['How it works', '#how-it-works'],
             ['Security', '#security'],
+            ['FAQ', '#faq'],
           ].map(([label, href]) => (
             <a
               key={href}
@@ -172,6 +194,10 @@ export function LandingPage() {
             animate={{ y: [0, -8, 0] }}
             transition={{ duration: 5, repeat: Infinity, ease: 'easeInOut' }}
           />
+          <div className="absolute right-7 top-7 z-20 hidden items-center gap-2.5 rounded-xl border border-slate-100 bg-white/95 px-3 py-2.5 shadow-sm sm:flex">
+            <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#eaf4e5] text-[#568034]"><ShieldCheck size={16} /></span>
+            <span><span className="block text-xs font-semibold text-slate-700">Integrity checked</span><span className="mt-0.5 block text-[10px] text-slate-400">Activity you can review</span></span>
+          </div>
           <div className="absolute bottom-7 left-7 z-20 flex items-center gap-2 rounded-xl border border-slate-100 bg-white/95 px-3 py-2 text-xs font-medium text-slate-600 shadow-sm">
             <span className="h-2 w-2 rounded-full bg-[#81a957]" /> Your files, protected
           </div>
@@ -183,7 +209,8 @@ export function LandingPage() {
           <motion.div
             className="mb-9 max-w-2xl"
             initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.35 }}
             transition={{ duration: 0.35 }}
           >
             <p className="text-xs font-bold uppercase tracking-[.16em] text-[#6f934d]">Built for peace of mind</p>
@@ -198,7 +225,8 @@ export function LandingPage() {
                 key={title}
                 className="rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6"
                 initial={{ opacity: 0, y: 14 }}
-                animate={{ opacity: 1, y: 0 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.2 }}
                 transition={{ duration: 0.35, delay: index * 0.07 }}
               >
                 <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#eef4e6] text-[#568034]"><Icon size={18} /></span>
@@ -270,6 +298,44 @@ export function LandingPage() {
         </div>
       </section>
 
+      <section id="faq" aria-labelledby="faq-title" className="scroll-mt-24 bg-white">
+        <div className="mx-auto grid max-w-7xl gap-10 px-6 py-16 sm:px-10 sm:py-20 lg:grid-cols-[.8fr_1.2fr] lg:gap-16">
+          <motion.div
+            initial={{ opacity: 0, y: 14 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.35 }}
+            transition={{ duration: 0.4 }}
+          >
+            <p className="text-xs font-bold uppercase tracking-[.16em] text-[#6f934d]">Good to know</p>
+            <h2 id="faq-title" className="mt-3 text-3xl font-semibold tracking-[-.04em] sm:text-4xl">Questions, answered.</h2>
+            <p className="mt-4 max-w-md leading-7 text-slate-500">
+              Clear answers about getting started, sharing files, and staying in control of your account.
+            </p>
+            <Link to="/signup" className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-[#456432] transition hover:text-forest-900">
+              Start with a secure account <ArrowRight size={15} />
+            </Link>
+          </motion.div>
+          <div className="space-y-3">
+            {questions.map(({ question, answer }, index) => (
+              <motion.details
+                key={question}
+                className="group rounded-2xl border border-slate-200 bg-[#fbfcfa] px-5 py-4 open:border-[#d8e5ce] open:bg-[#f7faef]"
+                initial={{ opacity: 0, y: 10 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.15 }}
+                transition={{ duration: 0.3, delay: index * 0.04 }}
+              >
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-sm font-semibold text-slate-700 [&::-webkit-details-marker]:hidden">
+                  {question}
+                  <ChevronDown size={17} className="shrink-0 text-[#6f934d] transition-transform group-open:rotate-180" />
+                </summary>
+                <p className="mt-3 max-w-2xl pr-7 text-sm leading-6 text-slate-500">{answer}</p>
+              </motion.details>
+            ))}
+          </div>
+        </div>
+      </section>
+
       <section className="mx-auto max-w-7xl px-6 py-16 sm:px-10 sm:py-20">
         <div className="relative overflow-hidden rounded-[2rem] bg-forest-900 px-6 py-12 text-white sm:px-12 sm:py-14">
           <div className="absolute -right-20 -top-32 h-72 w-72 rounded-full border border-white/10" />
@@ -303,6 +369,7 @@ export function LandingPage() {
                   <a href="#features" className="transition hover:text-forest-900">Features</a>
                   <a href="#how-it-works" className="transition hover:text-forest-900">How it works</a>
                   <a href="#security" className="transition hover:text-forest-900">Security</a>
+                  <a href="#faq" className="transition hover:text-forest-900">FAQ</a>
                 </nav>
               </div>
               <div>

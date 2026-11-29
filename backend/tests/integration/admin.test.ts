@@ -36,6 +36,12 @@ afterAll(async () => {
 
 describe('Administration entity - users and audit operations', () => {
   it('exposes the audit trail and verifies its hash chain for administrators', async () => {
+    const guestDocuments = await request(ctx.app).get('/api/documents');
+    expect(guestDocuments.status).toBe(401);
+
+    const guestAdminStats = await request(ctx.app).get('/api/admin/stats');
+    expect(guestAdminStats.status).toBe(401);
+
     const owner = await registerUser(ctx.app);
     await uploadDocument(ctx.app, owner.accessToken, { title: 'Audited document' });
     const adminToken = await loginAdmin();

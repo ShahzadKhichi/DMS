@@ -23,6 +23,15 @@ docker compose logs -f backend
 
 The API health endpoints are available through the frontend at `/api/health` and `/api/health/ready`. For local API development outside Docker, start only the backing services with `docker compose up -d postgres redis`.
 
+For containerized hot reload, use the development overlay from the repository root:
+
+```sh
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build -d
+docker compose -f docker-compose.yml -f docker-compose.dev.yml logs -f backend
+```
+
+The overlay bind-mounts `backend/src` and runs `tsx watch`; dependencies remain in a named volume. Stop it with the same `-f` options so Compose targets the same services.
+
 ## Configuration
 
 Create a local environment file and edit it for your environment:
@@ -78,6 +87,8 @@ When deploying behind a reverse proxy, set `TRUST_PROXY_HOPS` to the exact numbe
 The reset token is single-use, short-lived, independent from the OTP, and delivered only through an HttpOnly, SameSite=Strict cookie. Redis stores its hash; the raw token is not returned in JSON or exposed to frontend JavaScript.
 
 Authentication endpoints check the browser `Origin` against `CORS_ORIGIN`, blocking cross-origin form submissions and login-CSRF attempts that could otherwise exploit same-site cookies from a sibling subdomain. Non-browser clients without an `Origin` header may still use the API.
+
+Document and user APIs require a valid bearer access token. Administrative endpoints also require an administrator role, and document services enforce ownership or effective share permissions for each operation. Frontend route guards improve navigation but do not replace these API checks.
 
 ## Commands
 
